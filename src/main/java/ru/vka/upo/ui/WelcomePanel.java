@@ -190,7 +190,7 @@ public class WelcomePanel extends javax.swing.JPanel {
             // контроля пропускается, оценка в отчёте не появится; работа
             // сохраняется в журнал обучающихся без оценки
             if (!owner.getJournalKeeper().isActive()) {
-                owner.getJournalKeeper().begin(null);
+                owner.getJournalKeeper().beginWithoutTest();
             }
             owner.showCard(MainFrame.CARD_INPUT);
         }

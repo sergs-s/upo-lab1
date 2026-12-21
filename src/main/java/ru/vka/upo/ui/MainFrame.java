@@ -116,6 +116,10 @@ public class MainFrame extends javax.swing.JFrame {
 
     /** Запрашивает подтверждение и завершает работу программы. */
     private void confirmExit() {
+        if (journalKeeper.hasPendingScore()) {
+            setStatus("Выход недоступен до записи оценки. Дождитесь подтверждения или повторите запись.");
+            return;
+        }
         Object[] options = {"Завершить", "Продолжить работу"};
         // если работа обучающегося ведётся в журнале, она не пропадает:
         // предупреждать о потере результатов незачем
@@ -127,9 +131,8 @@ public class MainFrame extends javax.swing.JFrame {
                 "Завершить работу с программой?\n" + note,
                 "Выход", javax.swing.JOptionPane.YES_NO_OPTION,
                 javax.swing.JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
-        if (answer == 0) {
+        if (answer == 0 && journalKeeper.shutdown()) {
             // работа сохраняется в журнал обучающихся до закрытия окна
-            journalKeeper.shutdown();
             dispose();
             System.exit(0);
         }
@@ -137,6 +140,9 @@ public class MainFrame extends javax.swing.JFrame {
 
     /** Показывает экран с заданным именем. */
     public final void showCard(String name) {
+        if (journalKeeper.hasPendingScore()) {
+            return;
+        }
         ((CardLayout) pnlCards.getLayout()).show(pnlCards, name);
         currentCard = name;
         if (CARD_LOGIN.equals(name)) {

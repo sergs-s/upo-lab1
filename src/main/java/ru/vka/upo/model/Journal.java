@@ -3,11 +3,10 @@ package ru.vka.upo.model;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.StringReader;
-import java.io.Writer;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -15,6 +14,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -29,7 +29,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.IvParameterSpec;
@@ -73,6 +72,7 @@ public final class Journal {
 
     /** Записи, не менявшиеся дольше этого срока, удаляются при запуске, дни. */
     public static final int MAX_AGE_DAYS = 30;
+    private static final int MAX_BYTES = 4 * 1024 * 1024;
 
     /** Постоянная «соль» программы при получении ключа из пароля. */
     private static final String SALT = "upo-lab1: журнал обучающихся, ВКА им. А.Ф. Можайского";
@@ -83,8 +83,6 @@ public final class Journal {
     private static final long DAY = 24L * 60 * 60 * 1000;
 
     private final Path folder;
-    // Неудавшаяся запись отрицательной оценки не даёт права на пересдачу.
-    private final Map<String, JournalRecord> pending = new ConcurrentHashMap<>();
     private final byte[] cipherKey;
     private final byte[] macKey;
 
@@ -207,8 +205,7 @@ public final class Journal {
     /** При входе нельзя принять временную недоступность за отсутствие записи. */
     public JournalRecord loadForLogin(String name, String group) throws IOException {
         String key = key(name, group);
-        JournalRecord waiting = pending.get(key);
-        return waiting != null ? waiting : read(fileFor(key));
+        return read(fileFor(key));
     }
 
     private JournalRecord read(Path file) throws IOException {
@@ -224,7 +221,7 @@ public final class Journal {
         }
         byte[] bytes;
         try (InputStream in = Files.newInputStream(file)) {
-            bytes = readAll(in, 4 * 1024 * 1024);
+            bytes = readAll(in, MAX_BYTES);
         }
         JournalRecord r = null;
         try {
@@ -293,14 +290,13 @@ public final class Journal {
         for (Path f : files()) {
             try {
                 JournalRecord r = read(f);
-                if (r != null && !pending.containsKey(r.key())) {
+                if (r != null) {
                     out.add(r);
                 }
             } catch (IOException | RuntimeException e) {
                 // Ошибка доступа не доказывает повреждение записи.
             }
         }
-        out.addAll(pending.values());
         return out;
     }
 
@@ -355,6 +351,20 @@ public final class Journal {
 
     // ------------------------------------------------------------ запись
 
+    /** До выдачи результата читаем записанный файл с обычной проверкой подлинности. */
+    public boolean saveScore(JournalRecord r) {
+        if (r.getScore() == null || !save(r)) {
+            return false;
+        }
+        try {
+            JournalRecord confirmed = read(fileFor(r.key()), false);
+            return confirmed != null && confirmed.getCreated() == r.getCreated()
+                    && r.getScore().equals(confirmed.getScore());
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     /**
      * Записывает запись в журнал (создаёт папку, если её нет).
      *
@@ -373,11 +383,17 @@ public final class Journal {
             Properties p = new Properties();
             r.write(p);
             seal(p, r, key);
-            String text = format(p, r);
+            byte[] bytes = format(p, r).getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > MAX_BYTES) {
+                return false;
+            }
             tmp = Files.createTempFile(folder, ".journal-", ".tmp");
-            try (OutputStream out = Files.newOutputStream(tmp);
-                    Writer w = new OutputStreamWriter(out, StandardCharsets.UTF_8)) {
-                w.write(text);
+            try (FileChannel out = FileChannel.open(tmp, StandardOpenOption.WRITE)) {
+                ByteBuffer data = ByteBuffer.wrap(bytes);
+                while (data.hasRemaining()) {
+                    out.write(data);
+                }
+                out.force(true);
             }
             if (previous == null) {
                 // Пока готовился временный файл, запись могла появиться снова.
@@ -451,36 +467,10 @@ public final class Journal {
         return sb.toString();
     }
 
-    /** До записи на диск оценка доступна преподавателю и запрещает пересдачу. */
-    public void rememberFailure(JournalRecord r) {
-        if (!r.isFailed()) {
-            throw new IllegalArgumentException();
-        }
-        pending.put(r.key(), r);
-    }
-
-    public boolean hasPendingFailures() {
-        return !pending.isEmpty();
-    }
-
-    /** Выполняется в очереди записи. Не воссоздаёт удалённую преподавателем оценку. */
-    public synchronized boolean retryFailures() {
-        for (JournalRecord r : pending.values()) {
-            if (save(r)) {
-                pending.remove(r.key(), r);
-            }
-        }
-        return pending.isEmpty();
-    }
-
     /** Удаляет запись обучающегося. */
     public synchronized boolean delete(JournalRecord r) {
         Path file = fileFor(r.key());
-        boolean removed = Files.isRegularFile(file) && deleteQuietly(file);
-        if (removed || Files.notExists(file)) {
-            return pending.remove(r.key()) != null || removed;
-        }
-        return false;
+        return Files.isRegularFile(file) && deleteQuietly(file);
     }
 
     /**
@@ -490,11 +480,6 @@ public final class Journal {
      */
     public synchronized int deleteAll() {
         int n = 0;
-        for (JournalRecord r : pending.values()) {
-            if (delete(r)) {
-                n++;
-            }
-        }
         for (Path f : files()) {
             if (deleteQuietly(f)) {
                 n++;

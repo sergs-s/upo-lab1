@@ -21,8 +21,8 @@ import ru.vka.upo.model.VariantTable;
  * поступления, поэтому интерфейс не ждёт диска (в том числе сетевого).
  * Снимок данных для записи делается в потоке Swing. Если содержимое со
  * времени прошлой записи не изменилось, повторно ничего не пишется.
- * Ошибки журнала работу не останавливают: о неудачной записи сообщает
- * только строка состояния.
+ * Неудачу обычного сохранения показывает строка состояния. Оценка требует
+ * отдельного подтверждения до перехода с экрана контроля.
  */
 final class JournalKeeper {
 
@@ -39,7 +39,11 @@ final class JournalKeeper {
     private JournalRecord savedSession;
     private String lastSnapshot;
     private JournalRecord deleting;
-    private volatile boolean unsavedFailure;
+    /** До подтверждения оценки переход с экрана контроля запрещён. Только поток Swing. */
+    private JournalRecord pendingScore;
+    private boolean writingScore;
+    enum ScoreState { WRITING, SAVED, FAILED }
+    private java.util.function.Consumer<ScoreState> scoreCallback;
     /** Экран, показанный последним. */
     private String screen = "";
     /** Ключ обучающегося, работавшего с программой последним. */
@@ -72,7 +76,7 @@ final class JournalKeeper {
         // сменой экрана или нажатием кнопки
         timer = new Timer(60000, e -> {
             owner.storeNotebookPage();
-            retryFailures();
+            retryScore();
             save();
         });
         timer.setRepeats(true);
@@ -159,23 +163,59 @@ final class JournalKeeper {
         return null;
     }
 
-    /**
-     * Начинает (или продолжает) запись журнала для вошедшего обучающегося:
-     * по завершении входного контроля – с оценкой, при отключённом
-     * контроле – без оценки.
-     */
-    void begin(Integer score) {
+    /** Работа без входного контроля. */
+    void beginWithoutTest() {
         Student s = owner.getStudent();
         if (journal == null || s == null || s.isTeacher()) {
             return;
         }
-        String key = Journal.key(s.getName(), s.getGroup());
-        if (active == null || !active.key().equals(key)) {
-            active = new JournalRecord();
-            active.setCreated(System.currentTimeMillis());
-        }
-        active.setScore(score);
+        active = new JournalRecord();
+        active.setCreated(System.currentTimeMillis());
         save();
+    }
+
+    boolean hasPendingScore() {
+        return pendingScore != null;
+    }
+
+    /** Снимок результата неизменен до записи, включая время создания старой работы. */
+    void submitScore(int score, java.util.function.Consumer<ScoreState> callback) {
+        if (journal == null) {
+            callback.accept(ScoreState.SAVED);
+            return;
+        }
+        if (hasPendingScore()) {
+            return;
+        }
+        long created = active == null ? System.currentTimeMillis() : active.getCreated();
+        pendingScore = snapshot(owner.getStudent(), created, score, MainFrame.CARD_TEST);
+        active = null;
+        scoreCallback = callback;
+        retryScore();
+    }
+
+    void retryScore() {
+        if (!hasPendingScore() || writingScore) {
+            return;
+        }
+        writingScore = true;
+        scoreCallback.accept(ScoreState.WRITING);
+        final Journal j = journal;
+        final JournalRecord result = pendingScore;
+        writer.submit(() -> {
+            boolean ok = j.saveScore(result);
+            SwingUtilities.invokeLater(() -> {
+                writingScore = false;
+                java.util.function.Consumer<ScoreState> callback = scoreCallback;
+                if (ok) {
+                    pendingScore = null;
+                    scoreCallback = null;
+                    active = result.isPassed() ? result : null;
+                    failed = false;
+                }
+                callback.accept(ok ? ScoreState.SAVED : ScoreState.FAILED);
+            });
+        });
     }
 
     /** Ведётся ли запись для текущего входа. */
@@ -206,24 +246,28 @@ final class JournalKeeper {
         if (s == null || s.isTeacher()) {
             return;
         }
-        final JournalRecord r = new JournalRecord();
+        JournalRecord r = snapshot(s, active.getCreated(), active.getScore(),
+                screen.isEmpty() ? active.getScreen() : screen);
+        saveSnapshot(r);
+    }
+
+    private JournalRecord snapshot(Student s, long created, Integer score, String card) {
+        JournalRecord r = new JournalRecord();
         r.setName(s.getName());
         r.setGroup(s.getGroup());
         r.setListNumber(s.getListNumber());
         r.setVariantNumber(s.getVariantNumber());
-        r.setCreated(active.getCreated());
-        r.setScore(active.getScore());
-        r.setScreen(screen.isEmpty() ? active.getScreen() : screen);
+        r.setCreated(created);
+        r.setScore(score);
+        r.setScreen(card);
         r.setData(owner.getInputData());
         r.setNotebook(owner.getNotebook());
         r.setModified(Math.max(System.currentTimeMillis(), r.getCreated()));
+        return r;
+    }
+
+    private void saveSnapshot(JournalRecord r) {
         final Journal j = journal;
-        if (r.isFailed()) {
-            j.rememberFailure(r);
-            active = null;
-            retryFailures();
-            return;
-        }
         java.util.Properties p = new java.util.Properties();
         r.write(p);
         p.setProperty("score", String.valueOf(r.getScore()));
@@ -244,29 +288,6 @@ final class JournalKeeper {
                 }
             });
         });
-    }
-
-    private void retryFailures() {
-        final Journal j = journal;
-        writer.submit(() -> {
-            boolean ok = j.retryFailures();
-            if (unsavedFailure == ok) {
-                unsavedFailure = !ok;
-                SwingUtilities.invokeLater(() -> {
-                    if (!warnIfUnsaved()) {
-                        owner.setStatus("Журнал обучающихся снова доступен.");
-                    }
-                });
-            }
-        });
-    }
-
-    boolean warnIfUnsaved() {
-        if (!unsavedFailure || journal == null || !journal.hasPendingFailures()) {
-            return false;
-        }
-        owner.setStatus("Оценка не записана на диск. Пересдача заблокирована. Обратитесь к преподавателю.");
-        return true;
     }
 
     private void report(boolean ok) {
@@ -325,12 +346,14 @@ final class JournalKeeper {
     }
 
     /** Сохраняет работу и дожидается окончания записи – при выходе из программы. */
-    void shutdown() {
+    boolean shutdown() {
+        if (hasPendingScore()) {
+            return false;
+        }
         if (journal == null) {
-            return;
+            return true;
         }
         owner.storeNotebookPage();
-        retryFailures();
         save();
         timer.stop();
         writer.shutdown();
@@ -339,6 +362,7 @@ final class JournalKeeper {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        return true;
     }
 
     /** Число действительных записей журнала (для предупреждения о смене пароля). */

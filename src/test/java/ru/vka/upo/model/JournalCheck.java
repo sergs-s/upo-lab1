@@ -145,11 +145,10 @@ public final class JournalCheck {
         check("папка журнала не удалена", Files.isDirectory(folder));
 
         JournalRecord waiting = sample("Ожидающий О.О.", "325", 2);
-        j.rememberFailure(waiting);
-        check("до записи на диск оценку видят преподаватель и проверка допуска",
-                j.list().contains(waiting) && j.loadForLogin(waiting.getName(), "325").isFailed());
-        check("отменённая преподавателем запись не появляется при повторе",
-                j.delete(waiting) && j.retryFailures() && !Files.exists(j.fileFor(waiting.key()))
+        check("подтверждённая отрицательная оценка читается с диска",
+                j.saveScore(waiting) && j.loadForLogin(waiting.getName(), "325").isFailed());
+        check("преподаватель может снять запрет пересдачи",
+                j.delete(waiting) && !Files.exists(j.fileFor(waiting.key()))
                 && j.loadForLogin(waiting.getName(), "325") == null);
 
         // запись в недоступную папку не бросает исключений

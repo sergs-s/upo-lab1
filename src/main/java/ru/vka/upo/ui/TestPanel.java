@@ -48,7 +48,11 @@ public class TestPanel extends javax.swing.JPanel {
 
     /** Начинает новый сеанс контроля: отбирает вопросы и показывает первый. */
     public final void startNewSession() {
+        if (owner.getJournalKeeper().hasPendingScore()) {
+            return;
+        }
         session = new TestSession();
+        btnAnswer.setEnabled(true);
         btnAnswer.setText("Ответить");
         showQuestion();
     }
@@ -97,7 +101,42 @@ public class TestPanel extends javax.swing.JPanel {
     }
 
     private void finish() {
+        if (session == null || owner.getJournalKeeper().hasPendingScore()) {
+            return;
+        }
         int score = session.getScore();
+        btnAnswer.setEnabled(false);
+        for (JRadioButton option : optionButtons) {
+            option.setEnabled(false);
+        }
+        owner.getJournalKeeper().submitScore(score, state -> {
+            if (state == JournalKeeper.ScoreState.WRITING) {
+                showSaving();
+            } else if (state == JournalKeeper.ScoreState.SAVED) {
+                showResult(score);
+            } else {
+                String error = "Не удалось записать оценку в журнал. Проверьте доступ к папке «БД» "
+                        + "и нажмите «Повторить запись». Автоматический повтор – раз в минуту.";
+                txtQuestion.setText(error);
+                owner.setStatus("Оценка не записана на диск. Повторите запись.");
+                btnAnswer.setText("Повторить запись");
+                btnAnswer.setEnabled(true);
+            }
+        });
+    }
+
+    private void showSaving() {
+        pnlOptions.removeAll();
+        pnlOptions.revalidate();
+        pnlOptions.repaint();
+        lblProgress.setText("Входной контроль завершён");
+        txtQuestion.setText("Идёт запись оценки в журнал. Дождитесь подтверждения.");
+        btnAnswer.setText("Запись оценки…");
+        btnAnswer.setEnabled(false);
+        owner.setStatus("Идёт запись оценки в журнал. Дождитесь подтверждения.");
+    }
+
+    private void showResult(int score) {
         boolean locked = owner.getJournalKeeper().isEnabled();
         String verdict = !session.isPassed() && !locked
                 ? "Контроль не пройден. Можно пройти контроль заново." : session.getVerdict();
@@ -107,9 +146,6 @@ public class TestPanel extends javax.swing.JPanel {
         sb.append("Оценка: ").append(score).append('.').append('\n').append('\n');
         sb.append(verdict);
 
-        // запись журнала обучающихся создаётся при любом исходе контроля:
-        // и с положительной, и с неудовлетворительной оценкой
-        owner.getJournalKeeper().begin(score);
         if (session.isPassed()) {
             owner.getStudent().setTestScore(score);
             JOptionPane.showMessageDialog(this, sb.toString(),
@@ -124,10 +160,11 @@ public class TestPanel extends javax.swing.JPanel {
             }
             JOptionPane.showMessageDialog(this, sb.toString(),
                     "Результат входного контроля", JOptionPane.WARNING_MESSAGE);
-            if (!owner.getJournalKeeper().warnIfUnsaved()) {
-                owner.setStatus("Входной контроль не пройден, оценка " + score
-                        + " (требуется не менее " + QuestionBank.PASS_MARK + ").");
+            if (locked) {
+                txtQuestion.setText("Контроль не пройден. Для повторного допуска обратитесь к преподавателю.");
             }
+            owner.setStatus("Входной контроль не пройден, оценка " + score
+                    + " (требуется не менее " + QuestionBank.PASS_MARK + ").");
             btnAnswer.setText(locked ? "Вернуться ко входу" : "Пройти контроль заново");
             btnAnswer.setEnabled(true);
             session = null;
@@ -208,6 +245,13 @@ public class TestPanel extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnAnswerActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAnswerActionPerformed
+        if (!btnAnswer.isEnabled()) {
+            return;
+        }
+        if (owner.getJournalKeeper().hasPendingScore()) {
+            owner.getJournalKeeper().retryScore();
+            return;
+        }
         if (session == null) {
             if (owner.getJournalKeeper().isEnabled()) {
                 owner.showCard(MainFrame.CARD_LOGIN);

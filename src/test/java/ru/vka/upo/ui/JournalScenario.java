@@ -67,7 +67,7 @@ public final class JournalScenario {
             System.out.println("Нужен экран (например, xvfb-run): сценарий не выполнен");
             System.exit(1);
         }
-        if (args.length != 2 || !"--child".equals(args[0])) {
+        if (args.length != 2 || !("--child".equals(args[0]) || "--restart".equals(args[0]))) {
             System.exit(relaunch());
         }
         Path working = new File(".").getCanonicalFile().toPath();
@@ -79,7 +79,11 @@ public final class JournalScenario {
         startCloser();
         SwingUtilities.invokeAndWait(() -> {
             try {
-                scenario();
+                if ("--restart".equals(args[0])) {
+                    restart();
+                } else {
+                    scenario();
+                }
             } catch (Exception e) {
                 failures++;
                 System.out.println("ОШИБКА: " + e);
@@ -88,7 +92,8 @@ public final class JournalScenario {
         });
         System.out.println();
         System.out.println(failures == 0 ? "Все проверки пройдены." : "Ошибок: " + failures);
-        System.exit(failures == 0 ? 0 : 1);
+        // Преждевременный System.exit(0) из проверяемого окна не считается успехом.
+        System.exit(failures == 0 ? 42 : 1);
     }
 
     private static int relaunch() throws Exception {
@@ -102,8 +107,12 @@ public final class JournalScenario {
         pb.directory(dir.toFile());
         pb.inheritIO();
         int code = pb.start().waitFor();
+        if (code == 42) {
+            pb.command().set(pb.command().size() - 2, "--restart");
+            code = pb.start().waitFor();
+        }
         deleteTree(dir.toFile());
-        return code;
+        return code == 42 ? 0 : 1;
     }
 
     private static void scenario() throws Exception {
@@ -183,6 +192,7 @@ public final class JournalScenario {
         call(field(f, "welcomePanel"), "btnStartActionPerformed");
         check("после удаления записи контроль доступен", card(f).equals(MainFrame.CARD_TEST));
         close(f);
+        check("прерывание до оценки не создаёт записи", j.load("Петров П.П.", "101") == null);
 
         // 5. полное завершение работы с отчётом – запись удалена
         f = frame();
@@ -218,9 +228,11 @@ public final class JournalScenario {
         check("после завершения запись не появляется снова", j.load("Иванов И.И.", "101") == null);
         f.dispose();
         Files.deleteIfExists(out);
-        retrySave();
-        failedScore();
+        failedScore(4, "Сидоров С.С.");
+        failedScore(2, "Смирнов С.С.");
+        withoutTest();
         disabled();
+        settings(true, true);
     }
 
     /** Пропускает через очередь и операции диска, и их уведомления Swing. */
@@ -240,54 +252,127 @@ public final class JournalScenario {
         awaitJournal(f);
     }
 
-    private static void retrySave() throws Exception {
-        MainFrame f = frame();
-        login(f, "Сидоров С.С.", "101", 4);
-        call(field(f, "welcomePanel"), "btnStartActionPerformed");
-        Journal j = f.getJournalKeeper().getJournal();
-        Path target = j.fileFor(Journal.key("Сидоров С.С.", "101"));
-        Files.createDirectory(target);
-        passTest(f, 4);
-        awaitJournal(f);
-        check("ошибка сохранения обнаружена", !f.getJournalKeeper().keepsWork());
-        Files.delete(target);
-        autoSave(f);
-        JournalRecord r = j.load("Сидоров С.С.", "101");
-        check("автосохранение неизменённых данных после сбоя",
-                f.getJournalKeeper().keepsWork() && r != null && r.getScore() == 4);
-        close(f);
+    private static void blocked(MainFrame f, String phase) throws Exception {
+        JournalKeeper keeper = f.getJournalKeeper();
+        f.showCard(MainFrame.CARD_LOGIN);
+        f.showCard(MainFrame.CARD_INPUT);
+        check(phase + ": переходы запрещены", card(f).equals(MainFrame.CARD_TEST)
+                && f.getStudent().getTestScore() == null && keeper.hasPendingScore());
+        ((javax.swing.JButton) field(f, "btnExit")).doClick();
+        check(phase + ": выход кнопкой запрещён", f.isDisplayable()
+                && status(f).contains("Выход недоступен"));
+        f.setStatus("");
+        f.dispatchEvent(new java.awt.event.WindowEvent(f, java.awt.event.WindowEvent.WINDOW_CLOSING));
+        check(phase + ": крестик не закрывает окно", f.isDisplayable()
+                && status(f).contains("Выход недоступен") && !keeper.shutdown());
     }
 
-    private static void failedScore() throws Exception {
+    private static void failedScore(int score, String name) throws Exception {
         MainFrame f = frame();
         Journal j = f.getJournalKeeper().getJournal();
-        Path target = j.fileFor(Journal.key("Смирнов С.С.", "101"));
+        Path target = j.fileFor(Journal.key(name, "101"));
         Files.createDirectory(target);
-        login(f, "Смирнов С.С.", "101", 4);
+        login(f, name, "101", 4);
         check("недоступность записи запрещает новый вход", card(f).equals(MainFrame.CARD_LOGIN)
                 && status(f).contains("Не удалось проверить запись журнала"));
         Files.delete(target);
-        login(f, "Смирнов С.С.", "101", 4);
+        login(f, name, "101", 4);
         call(field(f, "welcomePanel"), "btnStartActionPerformed");
+        check("до последнего ответа журнал пуст для " + name, Files.notExists(target));
         Files.createDirectory(target);
-        passTest(f, 2);
+        Object test = field(f, "testPanel");
+        javax.swing.JButton button = (javax.swing.JButton) field(test, "btnAnswer");
+        java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService writer = (java.util.concurrent.ExecutorService)
+                field(f.getJournalKeeper(), "writer");
+        writer.submit(() -> gate.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        messages.clear();
+        try {
+            answer(f, score);
+            call(test, "btnAnswerActionPerformed");
+            check("повторный ответ недоступен", !button.isEnabled() && messages.isEmpty());
+            blocked(f, "оценка " + score + " в очереди");
+        } finally {
+            gate.countDown();
+        }
         awaitJournal(f);
-        check("после сбоя отрицательной оценки видно предупреждение",
-                status(f).contains("Оценка не записана на диск"));
-        call(field(f, "testPanel"), "btnAnswerActionPerformed");
+        check("сбой записи " + score + ": вместо итога повтор записи",
+                status(f).contains("Оценка не записана на диск") && messages.isEmpty()
+                && button.isEnabled() && "Повторить запись".equals(button.getText()));
+        blocked(f, "ошибка записи оценки " + score);
+        button.doClick();
+        awaitJournal(f);
+        check("повторная ошибка не разрешает выход", f.getJournalKeeper().hasPendingScore());
         Files.delete(target);
-        login(f, "Смирнов С.С.", "101", 4);
-        check("при сбое записи оценки пересдача запрещена", card(f).equals(MainFrame.CARD_LOGIN));
-        autoSave(f);
-        JournalRecord r = Journal.standard().load("Смирнов С.С.", "101");
-        check("неудовлетворительная оценка записана после сбоя", r != null && r.isFailed());
+        if (score == 4) {
+            autoSave(f);
+        } else {
+            button.doClick();
+        }
+        awaitResult(f, score);
+        JournalRecord r = Journal.standard().load(name, "101");
+        check("оценка " + score + " подтверждена без повторного ответа",
+                r != null && r.getScore() == score && has("Оценка: " + score + "."));
+        if (score == 4) {
+            awaitJournal(f);
+            Path backup = Files.move(target, target.resolveSibling("backup"));
+            Files.createDirectory(target);
+            f.getNotebook().page(Notebook.Item.A).setConclusion("После сбоя");
+            autoSave(f);
+            check("ошибка записи обычной работы", !f.getJournalKeeper().keepsWork());
+            Files.delete(target);
+            Files.move(backup, target);
+            autoSave(f);
+            check("автосохранение неизменённой тетради после сбоя",
+                    "После сбоя".equals(j.load(name, "101").getNotebook().page(Notebook.Item.A).getConclusion()));
+        }
         close(f);
     }
 
-    private static void disabled() throws Exception {
-        Files.write(Settings.path(), "\ntest.journal = false\n".getBytes(StandardCharsets.UTF_8),
+    private static void restart() throws Exception {
+        MainFrame f = frame();
+        login(f, "Смирнов С.С.", "101", 4);
+        check("новый процесс: пересдача запрещена после 2", card(f).equals(MainFrame.CARD_LOGIN)
+                && has("Входной контроль ранее не пройден (оценка 2)"));
+        login(f, "Сидоров С.С.", "101", 4);
+        check("новый процесс: восстановлены 4 и тетрадь", card(f).equals(MainFrame.CARD_INPUT)
+                && f.getStudent().getTestScore() == 4
+                && "После сбоя".equals(f.getNotebook().page(Notebook.Item.A).getConclusion()));
+        close(f);
+    }
+
+    private static void settings(boolean enabled, boolean journal) throws Exception {
+        Files.write(Settings.path(), ("\ntest.enabled = " + enabled + "\ntest.journal = " + journal
+                + "\n").getBytes(StandardCharsets.UTF_8),
                 java.nio.file.StandardOpenOption.APPEND);
         Settings.reload();
+    }
+
+    private static void withoutTest() throws Exception {
+        settings(false, true);
+        MainFrame f = frame();
+        login(f, "Орлов О.О.", "101", 4);
+        call(field(f, "welcomePanel"), "btnStartActionPerformed");
+        check("контроль выключен: сразу ввод", card(f).equals(MainFrame.CARD_INPUT));
+        f.getNotebook().page(Notebook.Item.A).setConclusion("Старая работа");
+        close(f);
+        JournalRecord old = Journal.standard().load("Орлов О.О.", "101");
+        check("запись без оценки", old != null && old.getScore() == null);
+        settings(true, true);
+        f = frame();
+        login(f, "Орлов О.О.", "101", 4);
+        check("запись без оценки не блокирует контроль", card(f).equals(MainFrame.CARD_WELCOME));
+        call(field(f, "welcomePanel"), "btnStartActionPerformed");
+        passTest(f, 4);
+        close(f);
+        JournalRecord updated = Journal.standard().load("Орлов О.О.", "101");
+        check("оценка добавлена в прежнюю работу", updated.getScore() == 4
+                && updated.getCreated() == old.getCreated()
+                && "Старая работа".equals(updated.getNotebook().page(Notebook.Item.A).getConclusion()));
+    }
+
+    private static void disabled() throws Exception {
+        settings(true, false);
         MainFrame f = frame();
         login(f, "Крылов К.К.", "101", 5);
         call(field(f, "welcomePanel"), "btnStartActionPerformed");
@@ -361,6 +446,37 @@ public final class JournalScenario {
 
     /** Отвечает на вопросы контроля так, чтобы набрать заданную оценку. */
     private static void passTest(MainFrame f, int score) throws Exception {
+        answer(f, score);
+        awaitResult(f, score);
+    }
+
+    private static void awaitResult(MainFrame f, int score) throws Exception {
+        TestPanel test = (TestPanel) field(f, "testPanel");
+        SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        long limit = System.nanoTime() + 15000000000L;
+        javax.swing.Timer timer = new javax.swing.Timer(25, e -> {
+            if (System.nanoTime() >= limit || (score >= 3 ? !test.isShowing()
+                    : test.isShowing() && !f.getJournalKeeper().hasPendingScore() && statusAfterFailure(f))) {
+                loop.exit();
+            }
+        });
+        timer.start();
+        loop.enter();
+        timer.stop();
+        if (System.nanoTime() >= limit) {
+            throw new IllegalStateException("Тайм-аут результата " + score + ": " + status(f));
+        }
+    }
+
+    private static boolean statusAfterFailure(MainFrame f) {
+        try {
+            return field(field(f, "testPanel"), "session") == null;
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void answer(MainFrame f, int score) throws Exception {
         Object tp = field(f, "testPanel");
         TestSession s = (TestSession) field(tp, "session");
         for (int i = 0; i < s.getCount(); i++) {
@@ -371,12 +487,11 @@ public final class JournalScenario {
                     right = o;
                 }
             }
-            s.answer(i < score ? right : (right == 1 ? 2 : 1));
-            s.next();
+            int choice = i < score ? right : (right == 1 ? 2 : 1);
+            List<?> buttons = (List<?>) field(tp, "optionButtons");
+            ((javax.swing.JRadioButton) buttons.get(choice - 1)).setSelected(true);
+            ((javax.swing.JButton) field(tp, "btnAnswer")).doClick(0);
         }
-        Method m = tp.getClass().getDeclaredMethod("finish");
-        m.setAccessible(true);
-        m.invoke(tp);
     }
 
     /** Заполняет пункт тетради числами первой строки расчёта, как обучающийся. */
