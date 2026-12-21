@@ -20,6 +20,7 @@ import ru.vka.upo.core.ErrorRow;
 import ru.vka.upo.core.Processor;
 import ru.vka.upo.model.InputData;
 import ru.vka.upo.model.Settings;
+import ru.vka.upo.model.Validation;
 import ru.vka.upo.model.Notebook;
 import ru.vka.upo.model.VariantTable;
 
@@ -66,7 +67,7 @@ public class TeacherPanel extends javax.swing.JPanel {
         scrTable.setViewportView(new javax.swing.JLabel(
                 "Нажмите «Рассчитать все пункты»", javax.swing.SwingConstants.CENTER));
         lblInfo.setText("<html>Все четыре пункта задания, по пять значений изменяемого "
-                + "параметра в каждом и по пять выборок на расчёт. Способ вычисления "
+                + "параметра в каждом. В основных режимах на расчёт приходится от одной до пяти непересекающихся выборок. Способ вычисления "
                 + "динамической составляющей выбирается для сопоставления с прежней "
                 + "программой; при запуске он берётся из настроечного файла "
                 + "(настройка error.mode). Числа сгруппированы по пунктам и значениям "
@@ -81,6 +82,9 @@ public class TeacherPanel extends javax.swing.JPanel {
                 + "где меняется объём выборки N; при запуске берётся из "
                 + "настроечного файла (настройка item.c.anchor)");
         lblCount.setText(" ");
+        cmbVariant.addActionListener(e -> invalidateRows());
+        cmbMode.addActionListener(e -> invalidateRows());
+        cmbAnchorC.addActionListener(e -> invalidateRows());
     }
 
     /**
@@ -125,6 +129,7 @@ public class TeacherPanel extends javax.swing.JPanel {
      * так что расчёт всех пунктов и зависимости строятся именно по ним.
      */
     public void setManualData(InputData d) {
+        invalidateRows();
         manual = d.clone();
         DefaultComboBoxModel<Object> vm = (DefaultComboBoxModel<Object>) cmbVariant.getModel();
         if (vm.getIndexOf(MANUAL) < 0) {
@@ -148,6 +153,12 @@ public class TeacherPanel extends javax.swing.JPanel {
         return null;
     }
 
+    private void invalidateRows() {
+        model.setRows(new ArrayList<Row>());
+        scrTable.setViewportView(new javax.swing.JLabel("Нажмите «Рассчитать все пункты»"));
+        lblCount.setText(" ");
+    }
+
     private void btnComputeActionPerformed(java.awt.event.ActionEvent evt) {
         InputData base = selectedData();
         if (base == null) {
@@ -159,15 +170,23 @@ public class TeacherPanel extends javax.swing.JPanel {
         // степень, которую обучающийся нашёл бы в пункте а; для сводной таблицы
         // берём ту, что предусмотрена заданием как исходная
         int chosen = 2;
+        String skipped = null;
         List<Row> rows = new ArrayList<>();
         for (Notebook.Item item : Notebook.Item.values()) {
             for (double value : item.getDefaults()) {
                 InputData d = item.apply(base, value, chosen, anchorMiddleInC());
+                if (d.getStep() > Validation.stepLimit(d)) {
+                    skipped = Validation.stepLimitMessage(d);
+                    continue;
+                }
                 List<ErrorRow> table1;
                 try {
                     table1 = new Processor(d).setMode(mode).table();
                 } catch (RuntimeException e) {
                     continue;
+                }
+                if (table1.isEmpty()) {
+                    skipped = "Для части опытов нет допустимых выборок.";
                 }
                 for (int i = 0; i < table1.size(); i++) {
                     rows.add(new Row(item, value, i + 1, table1.get(i), d.getAnchor()));
@@ -177,6 +196,8 @@ public class TeacherPanel extends javax.swing.JPanel {
         model.setRows(rows);
         owner.setInputData(base);
         scrTable.setViewportView(buildGroupedView(rows));
+        owner.setStatus(skipped == null ? "Расчёт завершён."
+                : "Пропущены недопустимые режимы. " + skipped);
         lblCount.setText("Строк: " + rows.size()
                 + ", динамическая ошибка – " + mode
                 + ", привязка в пункте в) – " + cmbAnchorC.getSelectedItem());
@@ -303,6 +324,12 @@ public class TeacherPanel extends javax.swing.JPanel {
         Object modeSel = cmbMode.getSelectedItem();
         Processor.Mode mode = modeSel instanceof Processor.Mode
                 ? (Processor.Mode) modeSel : Processor.Mode.ANCHOR;
+        InputData first = Notebook.Item.A.apply(base, 0, 2, anchorMiddleInC());
+        if (Processor.rowCount(first, mode) == 0) {
+            owner.setStatus("Нельзя выбрать степень по пункту а. " + (first.getStep() > Validation.stepLimit(first)
+                    ? Validation.stepLimitMessage(first) : "Нет допустимых выборок."));
+            return;
+        }
         owner.setInputData(base);
         // расчёт всех четырёх пунктов занимает заметное время: показываем,
         // что программа занята, а не зависла
@@ -557,6 +584,9 @@ public class TeacherPanel extends javax.swing.JPanel {
         lblInfo.setText(" ");
 
         lblCount.setText(" ");
+        cmbVariant.addActionListener(e -> invalidateRows());
+        cmbMode.addActionListener(e -> invalidateRows());
+        cmbAnchorC.addActionListener(e -> invalidateRows());
 
         btnJournal.setText("Журнал обучающихся");
         btnJournal.addActionListener(new java.awt.event.ActionListener() {

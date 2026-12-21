@@ -33,8 +33,8 @@ import ru.vka.upo.model.Settings;
  */
 public class Processor {
 
-    /** Число выводимых моментов времени. */
-    public static final int ROWS = 5;
+    /** Максимальное число выборок. */
+    public static final int ROWS = SampleWindows.MAX_ROWS;
 
     /**
      * Способ вычисления динамической составляющей ошибки и размещения
@@ -52,12 +52,9 @@ public class Processor {
         ANCHOR("в момент привязки (правильно)"),
 
         /**
-         * Всё как в прежней программе, кроме вычислительной погрешности:
-         * динамическая ошибка вычисляется как средняя квадратическая
-         * невязка аппроксимации по всему интервалу усреднения (и потому
-         * от момента привязки не зависит), выборки размещаются по-старому
-         * (её разметка воспроизведена в {@link #windowStarts()}), но система
-         * решается ортогональным разложением в двойной точности.
+         * Средняя квадратическая невязка по интервалу усреднения.
+         * Размещение выборок и отсчёт времени такие же, как в ANCHOR.
+         * Система решается ортогональным разложением в двойной точности.
          * В этом режиме видно, что при высоких степенях полинома ошибка
          * продолжает убывать, а «полка» прежней программы к существу дела
          * отношения не имеет.
@@ -131,14 +128,26 @@ public class Processor {
         return trajectory;
     }
 
-    /**
-     * Таблица ошибок: пять выборок, равномерно смещённых по интервалу
-     * измерений. Начало k-й выборки – k·T<sub>К</sub>/5.
-     */
+    /** Число строк без расчёта ошибок. У прежней программы есть отдельный предел. */
+    public static int rowCount(InputData d, Mode mode) {
+        int count = SampleWindows.count(d.getInterval(), d.getSampleSize(), d.getStep(), ROWS);
+        if (mode != Mode.LEGACY || count == 0) {
+            return count;
+        }
+        int legacyRows = 0;
+        for (double start : SampleWindows.legacy(d.getInterval(), d.getStep(), ROWS)) {
+            if (SampleWindows.fitsLegacyLimit(start, d.getInterval(), d.getSampleSize(), d.getStep())) {
+                legacyRows++;
+            }
+        }
+        return legacyRows;
+    }
+
+    /** По одной строке на каждую фактическую выборку. */
     public List<ErrorRow> table() {
         List<ErrorRow> rows = new ArrayList<>();
         for (double start : windowStarts()) {
-            if (mode != Mode.ANCHOR && !SampleWindows.fitsLegacyLimit(start,
+            if (mode == Mode.LEGACY && !SampleWindows.fitsLegacyLimit(start,
                     data.getInterval(), data.getSampleSize(), data.getStep())) {
                 // прежняя программа такую выборку не считала: она не
                 // укладывается в размеченный ею запас 1,2·T_К (проверено
@@ -150,27 +159,17 @@ public class Processor {
         return rows;
     }
 
-    /**
-     * Начала пяти выборок.
-     *
-     * В режиме {@link Mode#ANCHOR} выборки размещаются равномерно так, чтобы
-     * каждая целиком лежала внутри интервала измерений: первая начинается в его
-     * начале, последняя им заканчивается.
-     *
-     * В режимах {@link Mode#AVERAGED} и {@link Mode#LEGACY} воспроизводится
-     * разметка прежней программы. Она отсчитывала начало k-й выборки не по
-     * времени, а по номеру измерения: шаг между выборками равен целому числу
-     * измерений INT(T<sub>К</sub>/5/Δt), а сам момент набирается накоплением
-     * шага Δt в одинарной точности. Из-за этого начала выборок слегка смещены
-     * относительно k·T<sub>К</sub>/5 (например, при Δt=0,1 с шаг между выборками
-     * получается 35,9 с вместо 36 с), а на мелком шаге заметен ещё и дрейф
-     * накопления (при Δt=0,01 с последняя выборка начинается в 179,98 с).
-     * Оба эффекта проверены прогонами прежней программы.
-     */
+    private void checkStep() {
+        if (!(data.getStep() > 0 && data.getStep() <= SampleWindows.maxStep(
+                data.getInterval(), data.getSampleSize()))) {
+            throw new IllegalArgumentException(ru.vka.upo.model.Validation.stepLimitMessage(data));
+        }
+    }
+
+    /** Историческая разметка применяется только при сверке с прежней программой. */
     public double[] windowStarts() {
-        // сами формулы разметки вынесены в пакет математики: там они
-        // разобраны подробно и проверяются отдельно от программы
-        return mode == Mode.ANCHOR
+        checkStep();
+        return mode != Mode.LEGACY
                 ? SampleWindows.uniform(data.getInterval(), data.getSampleSize(),
                         data.getStep(), ROWS)
                 : SampleWindows.legacy(data.getInterval(), data.getStep(), ROWS);
@@ -178,6 +177,7 @@ public class Processor {
 
     /** Ошибки оценивания для выборки, начинающейся в момент windowStart. */
     public ErrorRow row(double windowStart) {
+        checkStep();
         if (data.getMeasured() == InputData.Measured.VELOCITY) {
             return velocityOnlyRow(windowStart);
         }
@@ -186,7 +186,7 @@ public class Processor {
         double t = data.getStep();
         // прежняя программа отсчитывала момент привязки от начала выборки
         // накоплением шага в одинарной точности, наш режим – умножением
-        double t0 = mode == Mode.ANCHOR
+        double t0 = mode != Mode.LEGACY
                 ? SampleWindows.anchorTime(windowStart, t, data.getAnchor())
                 : SampleWindows.legacyAnchorTime(windowStart, t, data.getAnchor());
         double windowEnd = windowStart + (n - 1) * t;
@@ -338,7 +338,7 @@ public class Processor {
         int n = data.getSampleSize();
         int m = data.getDegree();
         double t = data.getStep();
-        double t0 = mode == Mode.ANCHOR
+        double t0 = mode != Mode.LEGACY
                 ? SampleWindows.anchorTime(windowStart, t, data.getAnchor())
                 : SampleWindows.legacyAnchorTime(windowStart, t, data.getAnchor());
         double windowEnd = windowStart + (n - 1) * t;

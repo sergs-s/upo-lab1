@@ -1,18 +1,9 @@
 package ru.vka.upo.math;
 
 /**
- * Разметка выборок по интервалу измерений: в какие моменты начинаются
- * те пять выборок, для которых выводится таблица ошибок.
- *
- * Предусмотрены два способа разметки.
- *
- * <h2>Равномерный (наш)</h2>
- *
- * Выборки расставляются так, чтобы каждая целиком лежала внутри интервала
- * измерений: первая начинается в его начале, последняя им заканчивается,
- * остальные распределены между ними поровну. При длине выборки
- * T<sub>у</sub> = (N−1)Δt последняя начинается в момент T<sub>К</sub> − T<sub>у</sub>,
- * а k-я – в доле k/(ROWS−1) от этого значения.
+ * До пяти непересекающихся выборок. Между крайними измерениями
+ * соседних выборок оставляем не менее одного шага. Единственную
+ * выборку располагаем симметрично относительно середины интервала.
  *
  * <h2>Как размечала прежняя программа</h2>
  *
@@ -41,29 +32,57 @@ package ru.vka.upo.math;
  *
  * Проверить разметку можно прямым счётом: при T<sub>К</sub> = 180 с,
  * Δt = 0,1 с способ прежней программы обязан дать 35,9; 71,8; 107,7; 143,6
- * и 179,5 с, а равномерный при N = 49 – 0; 33; 66; 99 и 132 с.
+ * и 179,5 с, а равномерный при N = 49 – 0; 43,8; 87,6; 131,4 и 175,2 с.
  */
 public final class SampleWindows {
+
+    public static final int MAX_ROWS = 5;
 
     private SampleWindows() {
     }
 
-    /**
-     * Равномерная разметка: каждая выборка целиком внутри интервала
-     * измерений.
-     *
-     * @param interval интервал измерений T<sub>К</sub>, с
-     * @param sampleSize объём выборки N, измерений
-     * @param step шаг измерений Δt, с
-     * @param rows число выборок (строк таблицы)
+    /** Деление вместо умножения позволяет принять шаг, равный самому пределу.
+     * Десятичная запись исходных данных учитывает, например, 0,3 / 3 = 0,1.
      */
+    private static double limit(double interval, long gaps) {
+        double decimal = java.math.BigDecimal.valueOf(interval)
+                .divide(java.math.BigDecimal.valueOf(gaps), java.math.MathContext.DECIMAL128)
+                .doubleValue();
+        return Math.max(decimal, interval / gaps);
+    }
+
+    public static double maxStep(double interval, int n) {
+        return n >= 2 && Double.isFinite(interval) && interval > 0
+                ? limit(interval, n - 1L) : Double.NaN;
+    }
+
+    /** Наибольшее k, для которого (kN − 1)Δt ≤ Tизм. Ноль означает запрет расчёта. */
+    public static int count(double interval, int n, double step, int maxRows) {
+        if (maxRows < 1 || !(step > 0 && step <= maxStep(interval, n))) {
+            return 0;
+        }
+        for (int k = Math.min(maxRows, MAX_ROWS); k > 1; k--) {
+            if (step <= limit(interval, (long) k * n - 1)) {
+                return k;
+            }
+        }
+        return 1;
+    }
+
     public static double[] uniform(double interval, int sampleSize, double step,
-            int rows) {
+            int maxRows) {
+        int rows = count(interval, sampleSize, step, maxRows);
+        if (rows == 0) {
+            throw new IllegalArgumentException("Выборка не помещается в интервал измерений.");
+        }
+        double last = Math.max(interval - (sampleSize - 1) * step, 0.0);
+        if (rows == 1) {
+            return new double[] {last / 2};
+        }
         double[] starts = new double[rows];
-        double length = (sampleSize - 1) * step;
-        double last = Math.max(interval - length, 0.0);
-        for (int k = 0; k < rows; k++) {
-            starts[k] = last * k / (rows - 1.0);
+        starts[rows - 1] = last;
+        for (int i = 1; i < rows - 1; i++) {
+            starts[i] = last * i / (rows - 1);
         }
         return starts;
     }

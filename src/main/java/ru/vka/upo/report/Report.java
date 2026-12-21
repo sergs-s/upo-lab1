@@ -57,6 +57,12 @@ public final class Report {
             Notebook notebook, Map<Notebook.Item, BufferedImage> rangeCharts,
             Map<Notebook.Item, BufferedImage> speedCharts)
             throws IOException {
+        for (Notebook.Item it : Notebook.Item.values()) {
+            String issue = notebook.page(it).sourceIssue(data, it, notebook.getChosenDegree());
+            if (issue != null) {
+                throw new IOException(issue);
+            }
+        }
         DocxWriter doc = new DocxWriter();
         InputData.Measured measured = data.getMeasured() == null
                 ? InputData.Measured.RANGE : data.getMeasured();

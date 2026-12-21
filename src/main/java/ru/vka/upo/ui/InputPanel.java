@@ -377,6 +377,7 @@ public class InputPanel extends javax.swing.JPanel {
         txtMessages.setText(sb.toString().trim());
         txtMessages.setCaretPosition(0);
         btnCompute.setEnabled(!fatal);
+        btnTeacherBack.setEnabled(!fatal);
         owner.setStatus(fatal ? "Исходные данные требуют исправления."
                               : "Исходные данные допустимы.");
     }
@@ -725,7 +726,12 @@ public class InputPanel extends javax.swing.JPanel {
 
     private void btnComputeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnComputeActionPerformed
         StringBuilder errors = new StringBuilder();
-        owner.setInputData(collect(errors));
+        InputData d = collect(errors);
+        if (errors.length() != 0 || !Validation.isComputable(Validation.check(d))) {
+            revalidateData();
+            return;
+        }
+        owner.setInputData(d);
         owner.showCard(MainFrame.CARD_RESULT);
     }//GEN-LAST:event_btnComputeActionPerformed
 
@@ -736,13 +742,14 @@ public class InputPanel extends javax.swing.JPanel {
      * остаются в полях экрана до следующего изменения.
      */
     private void btnTeacherBackActionPerformed(java.awt.event.ActionEvent evt) {
-        // заданные вручную данные передаются экрану преподавателя, если они
-        // допустимы; иначе там остаётся то, что было выбрано раньше
         StringBuilder errors = new StringBuilder();
         InputData d = collect(errors);
         if (errors.length() == 0 && Validation.isComputable(Validation.check(d))) {
             owner.setInputData(d);
             owner.setTeacherManualData(d);
+        } else {
+            revalidateData();
+            return;
         }
         owner.showCard(MainFrame.CARD_TEACHER);
     }

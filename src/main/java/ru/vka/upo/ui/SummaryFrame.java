@@ -373,7 +373,9 @@ public class SummaryFrame extends JFrame {
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(300, 124));
 
-        JLabel caption = new JLabel("<html>" + item.fixedDescription(degree) + "</html>");
+        String missing = data.size() < item.getDefaults().length
+                ? " Не все режимы допустимы для заданного интервала измерений." : "";
+        JLabel caption = new JLabel("<html>" + item.fixedDescription(degree) + missing + "</html>");
         caption.setFont(caption.getFont().deriveFont(Font.PLAIN, 11f));
         caption.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
 

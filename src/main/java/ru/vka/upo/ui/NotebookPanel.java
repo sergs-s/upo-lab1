@@ -97,7 +97,6 @@ public class NotebookPanel extends javax.swing.JPanel {
         scrConclusion.setBorder(BorderFactory.createTitledBorder("Вывод по пункту"));
         txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
 
-        spnSourceRow.setModel(new SpinnerNumberModel(1, 1, Processor.ROWS, 1));
         spnDegree.setModel(new SpinnerNumberModel(2, 0, 12, 1));
         lblDegree.setToolTipText("Степень полинома, при которой в пункте а "
                 + "полная ошибка оказалась наименьшей");
@@ -164,23 +163,32 @@ public class NotebookPanel extends javax.swing.JPanel {
         lblDegree.setToolTipText("Степень полинома, при которой в пункте а "
                 + "полная ошибка оценивания " + choice.getGenitive() + " "
                 + choice.getTotalName() + " оказалась наименьшей");
-        spnSourceRow.setValue(p.getSourceRow());
+        int available = p.availableRows(owner.getInputData(), it, chosen);
+        // Устаревший номер оставляем видимым до явного исправления обучающимся.
+        int source = p.getSourceRow();
+        spnSourceRow.setModel(new SpinnerNumberModel(source, Math.min(1, source),
+                Math.max(source, Math.max(1, available)), 1));
         txtConclusion.setText(p.getConclusion());
         chart.clear();
         chart.setMessage("Заполните таблицу и нажмите «Построить график»");
-        lblCheck.setText(" ");
+        String issue = p.sourceIssue(owner.getInputData(), it, chosen);
+        lblCheck.setText(issue == null ? " " : issue);
     }
 
     /** Сохраняет то, что обучающийся ввёл на текущей странице. */
     void store() {
-        Notebook.Page p = page();
+        // При выборе другого пункта список уже переключён, а поля ещё от прежнего.
+        Notebook.Page p = model.page;
+        if (p == null) {
+            return;
+        }
         p.setConclusion(txtConclusion.getText());
         Object v = spnSourceRow.getValue();
         if (v instanceof Number) {
             p.setSourceRow(((Number) v).intValue());
         }
         Object d = spnDegree.getValue();
-        if (d instanceof Number && item() != Notebook.Item.A) {
+        if (d instanceof Number && model.item != Notebook.Item.A) {
             owner.getNotebook().setChosenDegree(((Number) d).intValue());
         }
         owner.saveJournal();
@@ -213,6 +221,13 @@ public class NotebookPanel extends javax.swing.JPanel {
             return;
         }
 
+        String issue = p.sourceIssue(owner.getInputData(), it, owner.getNotebook().getChosenDegree());
+        if (issue != null) {
+            chart.clear();
+            chart.setMessage("Проверьте номер строки результатов");
+            lblCheck.setText(issue);
+            return;
+        }
         int suspicious = check(it, p);
 
         chart.clear();
@@ -235,7 +250,7 @@ public class NotebookPanel extends javax.swing.JPanel {
      */
     private int check(Notebook.Item it, Notebook.Page p) {
         InputData base = owner.getInputData();
-        int row = Math.max(1, Math.min(p.getSourceRow(), Processor.ROWS));
+        int row = p.getSourceRow();
         int chosen = owner.getNotebook().getChosenDegree();
         int bad = 0;
         for (Notebook.Line l : p.getLines()) {
@@ -276,9 +291,8 @@ public class NotebookPanel extends javax.swing.JPanel {
                     bad++;
                 }
             } catch (RuntimeException e) {
-                // недопустимое сочетание параметров: строку не сверяем,
-                // об этом обучающемуся скажет проверка исходных данных
-                l.setSuspicious(false);
+                l.setSuspicious(true);
+                bad++;
             }
         }
         return bad;
@@ -390,6 +404,13 @@ public class NotebookPanel extends javax.swing.JPanel {
         if (nb.readyCount(measured()) == 0) {
             lblCheck.setText("Отчёт пуст: сначала заполните хотя бы один пункт");
             return;
+        }
+        for (Notebook.Item it : Notebook.Item.values()) {
+            String issue = nb.page(it).sourceIssue(owner.getInputData(), it, nb.getChosenDegree());
+            if (issue != null) {
+                lblCheck.setText(issue);
+                return;
+            }
         }
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Куда сохранить отчёт");

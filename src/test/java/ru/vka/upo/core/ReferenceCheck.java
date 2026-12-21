@@ -16,7 +16,7 @@ import ru.vka.upo.model.InputData;
  *
  * Эталон снят автоматическим прогоном Obr rabot.exe по всем десяти
  * вариантам задания и хранится в файле «Эталон_ЛР1_полные_таблицы.csv»
- * (920 строк: пять строк таблицы для каждого расчёта).
+ * (920 строк с учётом исторического ограничения на конец выборки).
  *
  * Сверка ведётся в режиме совместимости: динамическая ошибка вычисляется
  * так же, как её вычисляла прежняя программа. Расхождения по случайной
@@ -57,12 +57,9 @@ public final class ReferenceCheck {
     }
 
     /**
-     * Режим расчёта, с которым идёт сверка: задаётся ключом -Dmode=averaged
-     * (по умолчанию) или -Dmode=legacy.
+     * С Фортраном построчно сопоставима только историческая расстановка.
      */
-    private static final Processor.Mode MODE =
-            "legacy".equalsIgnoreCase(System.getProperty("mode", "averaged"))
-                    ? Processor.Mode.LEGACY : Processor.Mode.AVERAGED;
+    private static final Processor.Mode MODE = Processor.Mode.LEGACY;
 
     public static void main(String[] args) throws IOException {
         Path file = Paths.get(args.length > 0 ? args[0]

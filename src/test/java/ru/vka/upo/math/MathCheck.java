@@ -283,13 +283,13 @@ public final class MathCheck {
      */
     private static void windowsAgainstDirectCount() {
         double[] uniform = SampleWindows.uniform(180.0, 49, 1.0, 5);
-        double[] wantUniform = {0.0, 33.0, 66.0, 99.0, 132.0};
+        double[] wantUniform = {0.0, 66.0, 132.0};
         double worst = 0;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < wantUniform.length; i++) {
             worst = Math.max(worst, Math.abs(uniform[i] - wantUniform[i]));
         }
-        report("Равномерная разметка: 0; 33; 66; 99; 132 с",
-                worst < 1e-9, "наибольшее расхождение " + fmt(worst));
+        report("Равномерная разметка: 0; 66; 132 с",
+                uniform.length == wantUniform.length && worst < 1e-9, "наибольшее расхождение " + fmt(worst));
 
         double[] legacy = SampleWindows.legacy(180.0, 0.1, 5);
         double[] wantLegacy = {35.9, 71.8, 107.7, 143.6, 179.5};

@@ -79,6 +79,7 @@ public final class MeasuredCheck {
         boolean write = Boolean.getBoolean("write");
 
         int checked = 0;
+        int historical = 0;
         List<String> failures = new ArrayList<>();
         List<String> notes = new ArrayList<>();
         legacyVelocity(failures, notes);
@@ -96,13 +97,35 @@ public final class MeasuredCheck {
                             String where = String.format(Locale.ROOT, "%s, %s, пункт %s, %s = %s, m = %d",
                                     measurer, measured, item.getLetter(), item.getParameter(),
                                     num(value), d.getDegree());
-                            List<ErrorRow> rows = new Processor(d).setMode(MODE).table();
+                            Processor processor = new Processor(d).setMode(MODE);
+                            List<ErrorRow> rows = processor.table();
+                            int expected = Processor.rowCount(d, MODE);
+                            if (rows.size() != expected || rows.isEmpty()) {
+                                failures.add(where + ": неверное число выборок");
+                            }
                             for (int i = 0; i < rows.size(); i++) {
                                 ErrorRow r = rows.get(i);
                                 checked++;
                                 String at = where + ", строка " + (i + 1);
                                 check(failures, at, measured, d.getDegree(), r);
-                                if (measured == InputData.Measured.RANGE) {
+                            }
+                            // Эталон хранит прежние пять положений, в том числе с пересечением.
+                            // Сверяем все прежние числа при тех же началах, не меняя эталон.
+                            if (measured == InputData.Measured.RANGE && MODE == Processor.Mode.ANCHOR) {
+                                double span = d.getInterval() - d.averagingInterval();
+                                for (int i = 0; i < 5; i++) {
+                                    double start = span * i / 4.0;
+                                    ErrorRow r = null;
+                                    for (ErrorRow actual : rows) {
+                                        if (actual.getWindowStart() == start) {
+                                            r = actual;
+                                            break;
+                                        }
+                                    }
+                                    if (r == null) {
+                                        r = processor.row(start);
+                                        historical++;
+                                    }
                                     rangeLines.add(String.format(Locale.ROOT,
                                             "%s|%s|%s|%d|%d|%.17g|%.17g|%.17g|%.17g|%.17g|%.17g|%.17g",
                                             measurer.name(), item.name(), num(value), chosen, i + 1,
@@ -120,7 +143,7 @@ public final class MeasuredCheck {
         System.out.printf("Режим расчёта: %s%n", MODE);
         System.out.printf("Проверено строк таблиц: %d%n", checked);
 
-        if (write) {
+        if (write && MODE == Processor.Mode.ANCHOR) {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Files.write(file, rangeLines, StandardCharsets.UTF_8);
             System.out.printf("Эталон по дальности записан: %s (%d строк)%n", file, rangeLines.size());
@@ -132,6 +155,8 @@ public final class MeasuredCheck {
         } else {
             List<String> ref = Files.readAllLines(file, StandardCharsets.UTF_8);
             int diff = 0;
+            System.out.printf("В текущих таблицах: %d, досчитано для сверки в прежних точках: %d%n",
+                    rangeLines.size() - historical, historical);
             if (ref.size() != rangeLines.size()) {
                 failures.add("в эталоне " + ref.size() + " строк, в расчёте " + rangeLines.size());
             }

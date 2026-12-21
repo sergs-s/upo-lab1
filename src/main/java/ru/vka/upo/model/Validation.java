@@ -1,6 +1,5 @@
 package ru.vka.upo.model;
 
-import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -51,6 +50,24 @@ public final class Validation {
     private Validation() {
     }
 
+    public static double stepLimit(InputData d) {
+        return ru.vka.upo.math.SampleWindows.maxStep(d.getInterval(), d.getSampleSize());
+    }
+
+    public static String limitText(InputData d) {
+        return number(stepLimit(d));
+    }
+
+    private static String number(double value) {
+        return String.valueOf(value).replace('.', ',').replaceFirst(",0$", "");
+    }
+
+    public static String stepLimitMessage(InputData d) {
+        return "Шаг измерений не должен превышать " + limitText(d)
+                + " с при N = " + d.getSampleSize() + " и интервале измерений "
+                + number(d.getInterval()) + " с.";
+    }
+
     public static List<Issue> check(InputData d) {
         List<Issue> issues = new ArrayList<>();
 
@@ -87,12 +104,8 @@ public final class Validation {
                     "Момент привязки должен быть номером измерения внутри выборки, "
                     + "то есть от 1 до " + d.getSampleSize() + ".", true));
         }
-        if (d.getInterval() > 0 && d.getStep() > 0 && d.getSampleSize() >= 2
-                && d.averagingInterval() > d.getInterval()) {
-            issues.add(new Issue("sampleSize",
-                    "Интервал усреднения " + fmt(d.averagingInterval())
-                    + " с не помещается в интервал измерений " + fmt(d.getInterval())
-                    + " с. Уменьшите объём выборки или шаг измерений.", true));
+        if (d.getStep() > stepLimit(d)) {
+            issues.add(new Issue("step", stepLimitMessage(d), true));
         }
 
         if (d.getMeasured().hasRange()
@@ -130,11 +143,5 @@ public final class Validation {
             }
         }
         return true;
-    }
-
-    private static String fmt(double v) {
-        String s = String.format(Locale.ROOT,
-                v == Math.rint(v) ? "%.0f" : "%.4g", v);
-        return s.replace('.', ',');
     }
 }

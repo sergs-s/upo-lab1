@@ -21,6 +21,7 @@ import ru.vka.upo.core.Trajectory;
 import ru.vka.upo.model.InputData;
 import ru.vka.upo.model.Notebook;
 import ru.vka.upo.model.Settings;
+import ru.vka.upo.model.Validation;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import java.awt.event.MouseAdapter;
@@ -93,9 +94,6 @@ public class ResultsPanel extends javax.swing.JPanel {
             }
         });
         scrTable.setViewportView(table);
-        scrTable.setBorder(BorderFactory.createTitledBorder(
-                "Ошибки оценивания в пяти выборках, равномерно смещённых "
-                + "по интервалу измерений"));
         // перенос чисел в тетрадь мышью включается настройкой
         // notebook.transfer; по умолчанию его нет, и числа переписываются
         // от руки, как того требует смысл работы
@@ -203,17 +201,45 @@ public class ResultsPanel extends javax.swing.JPanel {
 
     /** Вызывается при каждом показе экрана: считает таблицу заново. */
     public void onShown() {
-        data = owner.getInputData();
+        reload(owner.getInputData(), "Выберите строку таблицы, чтобы увидеть эту выборку на графике");
+    }
+
+    private void reload(InputData next, String status) {
+        int selected = table.getSelectedRow();
+        table.clearSelection();
+        data = next;
         trajectory = Trajectory.of(data);
         model.setMeasured(data.getMeasured());
-        model.setRows(new Processor(data, trajectory).table());
+        Processor processor = new Processor(data, trajectory);
+        boolean valid = Validation.isComputable(Validation.check(data));
+        model.setRows(valid ? processor.table() : java.util.Collections.<ErrorRow>emptyList());
+        int count = model.getRowCount();
+        scrTable.setBorder(BorderFactory.createTitledBorder(
+                "Ошибки оценивания. Выборок: " + count
+                + (processor.getMode() == Processor.Mode.LEGACY ? " (прежняя программа)" : "")));
         lblMode.setText(describe(data));
-        lblWrite.setText(writeHint(data.getMeasured()));
-        if (model.getRowCount() > 0) {
-            table.setRowSelectionInterval(0, 0);
+        lblWrite.setText(count == 0 ? "" : writeHint(data.getMeasured()));
+        pnlPictures.setVisible(count > 0);
+        btnNoise.setEnabled(count > 0);
+        if (count == 0) {
+            lastRealization = null;
+            lastRow = null;
+            lblNoise.setText("");
+            String message = valid ? "В прежнем режиме нет допустимых выборок. Измените параметры."
+                    : data.getStep() > Validation.stepLimit(data) ? Validation.stepLimitMessage(data)
+                    : "Проверьте параметры режима обработки.";
+            lblWrite.setText(message);
+            owner.setStatus(message);
+            return;
         }
-        updatePictures();
-        owner.setStatus("Выберите строку таблицы, чтобы увидеть эту выборку на графике");
+        if (selected >= count) {
+            status = "Строки " + (selected + 1) + " больше нет. Выбрана первая строка.";
+            selected = 0;
+        }
+        int row = Math.max(0, selected);
+        // Слушатель выбора одновременно перестраивает рисунки и сбрасывает статистику.
+        table.setRowSelectionInterval(row, row);
+        owner.setStatus(status);
     }
 
     private static String describe(InputData d) {
@@ -393,8 +419,17 @@ public class ResultsPanel extends javax.swing.JPanel {
      * запоминается в пункте: по нему потом идёт сверка занесённых чисел.
      */
     private void transfer(Notebook.Item item, int line, ErrorRow r) {
+        if (line < 1 || line > model.getRowCount() || model.row(line - 1) != r) {
+            owner.setStatus("Выбранной строки больше нет. Повторите выбор.");
+            return;
+        }
         double value = item.parameterValue(data);
         Notebook.Page page = owner.getNotebook().page(item);
+        if (page.getSourceRow() != line && page.hasEntries()) {
+            owner.setStatus("В этом пункте уже есть числа из строки " + page.getSourceRow()
+                    + ". Для переноса выберите ту же строку.");
+            return;
+        }
         Notebook.Line target = page.lineFor(value);
         for (Notebook.Quantity q : Notebook.Quantity.of(data.getMeasured())) {
             if (q == Notebook.Quantity.SPEED) {
@@ -467,17 +502,17 @@ public class ResultsPanel extends javax.swing.JPanel {
         if (updated == null) {
             return;
         }
-        data = updated;
-        owner.setInputData(data);
-        owner.syncModeParams(data);
-        trajectory = Trajectory.of(data);
-        model.setRows(new Processor(data, trajectory).table());
-        lblMode.setText(describe(data));
-        if (model.getRowCount() > 0) {
-            table.setRowSelectionInterval(0, 0);
+        applyMode(updated);
+    }
+
+    private void applyMode(InputData updated) {
+        if (!Validation.isComputable(Validation.check(updated))) {
+            owner.setStatus("Проверьте параметры режима обработки.");
+            return;
         }
-        updatePictures();
-        owner.setStatus("Параметры режима обработки изменены: таблица и графики пересчитаны.");
+        owner.setInputData(updated);
+        owner.syncModeParams(updated);
+        reload(updated, "Параметры режима обработки изменены: таблица и графики пересчитаны.");
     }
 
     private void btnHelpActionPerformed(java.awt.event.ActionEvent evt) {

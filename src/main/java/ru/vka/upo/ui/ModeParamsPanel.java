@@ -8,6 +8,7 @@ import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import ru.vka.upo.model.InputData;
+import ru.vka.upo.model.Validation;
 
 /**
  * Панель изменения параметров режима обработки: степень полинома, объём
@@ -104,9 +105,16 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         try {
             InputData d = collect();
             double avg = d.averagingInterval();
-            boolean valid = Double.isFinite(avg) && d.getStep() > 0;
+            boolean tooLarge = d.getStep() > Validation.stepLimit(d);
+            boolean valid = Validation.isComputable(Validation.check(d));
             btnOk.setEnabled(valid);
-            lblAveragingValue.setText(valid ? num(round(avg, 4)) + " с" : "–");
+            String limit = Validation.limitText(d);
+            String hint = tooLarge ? Validation.stepLimitMessage(d) : null;
+            lblAveraging.setText(tooLarge ? "Допустимый шаг" : "Интервал усреднения");
+            txtStep.setToolTipText(hint);
+            lblAveragingValue.setToolTipText(hint);
+            lblAveragingValue.setText(tooLarge ? "Δt ≤ " + limit + " с"
+                    : Double.isFinite(avg) && d.getStep() > 0 ? num(round(avg, 4)) + " с" : "–");
         } catch (RuntimeException e) {
             btnOk.setEnabled(false);
             lblAveragingValue.setText("–");

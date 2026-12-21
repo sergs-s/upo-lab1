@@ -112,7 +112,7 @@ public class Notebook {
                 case C:
                     // по руководству к работе при каждом изменении объёма
                     // выборки привязка переносится в середину выборки: иначе
-                    // она осталась бы на краю расширяющегося окна усреднения
+                    // она осталась бы на краю увеличивающегося интервала усреднения
                     // и в исследуемую зависимость вмешалось бы влияние
                     // второго параметра. Привязку к началу интервала
                     // (M0 = 1), как считала прежняя программа, оставляет
@@ -541,6 +541,43 @@ public class Notebook {
 
         public void setConclusion(String conclusion) {
             this.conclusion = conclusion == null ? "" : conclusion;
+        }
+
+        public boolean hasEntries() {
+            for (Line line : lines) {
+                if (line.hasAnyNumber()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Номер источника общий для пункта. Он должен существовать в каждом опыте. */
+        public int availableRows(InputData base, Item item, int chosen) {
+            int available = Integer.MAX_VALUE;
+            for (Line line : lines) {
+                if (line.hasAnyNumber()) {
+                    InputData d = line.hasMode() ? line.toInputData(base)
+                            : item.apply(base, line.getParameter(), chosen);
+                    available = Math.min(available,
+                            ru.vka.upo.core.Processor.rowCount(d, Settings.errorMode()));
+                }
+            }
+            return available == Integer.MAX_VALUE
+                    ? ru.vka.upo.core.Processor.rowCount(base, Settings.errorMode()) : available;
+        }
+
+        public String sourceIssue(InputData base, Item item, int chosen) {
+            if (!hasEntries()) {
+                return null;
+            }
+            int count = availableRows(base, item, chosen);
+            if (sourceRow >= 1 && sourceRow <= count) {
+                return null;
+            }
+            String prefix = "Пункт " + item.getLetter() + ": ";
+            return prefix + (count == 0 ? "для одного из опытов нет допустимых выборок."
+                    : "строка " + sourceRow + " есть не во всех опытах. Доступны номера от 1 до " + count + ".");
         }
 
         public int getSourceRow() {
