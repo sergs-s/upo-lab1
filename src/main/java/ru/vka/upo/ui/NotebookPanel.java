@@ -612,7 +612,8 @@ public class NotebookPanel extends javax.swing.JPanel {
                 return null;
             }
             try {
-                return Double.valueOf(s);
+                double number = Double.parseDouble(s);
+                return Double.isFinite(number) ? number : null;
             } catch (NumberFormatException e) {
                 return null;
             }
@@ -880,7 +881,9 @@ public class NotebookPanel extends javax.swing.JPanel {
     private javax.swing.JButton btnClear;
     private javax.swing.JButton btnHelp;
     private javax.swing.JButton btnPlot;
+    private javax.swing.JToggleButton btnQuantity;
     private javax.swing.JButton btnReport;
+    private javax.swing.JToggleButton btnScale;
     private javax.swing.JButton btnTask;
     private javax.swing.JComboBox cmbItem;
     private javax.swing.JLabel lblCheck;
@@ -896,7 +899,5 @@ public class NotebookPanel extends javax.swing.JPanel {
     private javax.swing.JSpinner spnDegree;
     private javax.swing.JSpinner spnSourceRow;
     private javax.swing.JTextArea txtConclusion;
-    private javax.swing.JToggleButton btnQuantity;
-    private javax.swing.JToggleButton btnScale;
     // End of variables declaration//GEN-END:variables
 }

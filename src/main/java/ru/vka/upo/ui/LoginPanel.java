@@ -183,12 +183,28 @@ public class LoginPanel extends javax.swing.JPanel {
     }
 
     private void btnEnterActionPerformed(java.awt.event.ActionEvent evt) {
+        if (!btnEnter.isEnabled()) {
+            return;
+        }
         Student s = collect();
         if (s == null) {
             return;
         }
+        btnEnter.setEnabled(false);
+        owner.getJournalKeeper().find(s, record -> {
+            try {
+                enter(s, record);
+            } finally {
+                btnEnter.setEnabled(true);
+            }
+        }, () -> {
+            owner.setStatus("Не удалось проверить запись журнала. Повторите вход позже.");
+            btnEnter.setEnabled(true);
+        });
+    }
+
+    private void enter(Student s, JournalRecord record) {
         JournalKeeper journal = owner.getJournalKeeper();
-        JournalRecord record = journal.find(s);
         if (record != null && record.isFailed()) {
             // неудовлетворительная оценка: повторный контроль – только
             // после того, как преподаватель удалит запись из журнала

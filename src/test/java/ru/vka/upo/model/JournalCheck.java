@@ -68,6 +68,7 @@ public final class JournalCheck {
         check("запись читается по ключу", back != null);
         check("прочитанное совпадает с записанным", back != null && same(a, back));
         check("оценка восстановлена", back != null && Integer.valueOf(4).equals(back.getScore()));
+        unavailable(j, a);
         check("пункты и выводы подсчитываются", back != null
                 && back.readyCount() == 2 && back.conclusionCount() == 1);
 
@@ -142,6 +143,14 @@ public final class JournalCheck {
         check("очистка журнала удалила все записи", deleted == 3 && j.list().isEmpty());
         check("посторонний файл не тронут", Files.exists(foreign));
         check("папка журнала не удалена", Files.isDirectory(folder));
+
+        JournalRecord waiting = sample("Ожидающий О.О.", "325", 2);
+        j.rememberFailure(waiting);
+        check("до записи на диск оценку видят преподаватель и проверка допуска",
+                j.list().contains(waiting) && j.loadForLogin(waiting.getName(), "325").isFailed());
+        check("отменённая преподавателем запись не появляется при повторе",
+                j.delete(waiting) && j.retryFailures() && !Files.exists(j.fileFor(waiting.key()))
+                && j.loadForLogin(waiting.getName(), "325") == null);
 
         // запись в недоступную папку не бросает исключений
         Path blocker = dir.resolve("не папка");
@@ -259,6 +268,43 @@ public final class JournalCheck {
     }
 
     /** Запускает эту же программу в отдельном процессе во временной папке. */
+    private static void unavailable(Journal j, JournalRecord original) throws Exception {
+        Path file = j.fileFor(original.key());
+        byte[] before = Files.readAllBytes(file);
+        JournalRecord replacement = sample(original.getName(), original.getGroup(), 2);
+        replacement.setCreated(original.getCreated() + 1);
+        // В Windows исключительная блокировка запрещает чтение и при правах администратора.
+        if (File.separatorChar == '\\') {
+            try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(
+                    file, java.nio.file.StandardOpenOption.WRITE);
+                    java.nio.channels.FileLock lock = channel.lock()) {
+                check("ошибка чтения не разрешает вход", denied(j, original));
+                check("недоступный файл не удаляется при чистке", j.purge() == 0 && Files.exists(file));
+                check("недоступный файл не перезаписывается", !j.save(replacement));
+            }
+        } else {
+            // На POSIX блокировки рекомендательные. Подменяем путь каталогом.
+            Path copy = Files.move(file, file.resolveSibling("backup"));
+            Files.createDirectory(file);
+            check("недоступный путь не допускает вход и запись",
+                    denied(j, original) && !j.save(replacement));
+            Files.delete(file);
+            Files.move(copy, file);
+        }
+        check("после восстановления доступа новая запись не затирает прежнюю",
+                !j.save(replacement) && java.util.Arrays.equals(before, Files.readAllBytes(file))
+                && same(original, j.loadForLogin(original.getName(), original.getGroup())));
+    }
+
+    private static boolean denied(Journal j, JournalRecord r) {
+        try {
+            j.loadForLogin(r.getName(), r.getGroup());
+            return false;
+        } catch (IOException expected) {
+            return true;
+        }
+    }
+
     private static void checkDisabled() throws Exception {
         Path dir = Files.createTempDirectory("journal-off");
         Files.write(dir.resolve("settings.properties"),

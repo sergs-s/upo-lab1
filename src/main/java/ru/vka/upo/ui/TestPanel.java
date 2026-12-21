@@ -98,7 +98,9 @@ public class TestPanel extends javax.swing.JPanel {
 
     private void finish() {
         int score = session.getScore();
-        String verdict = session.getVerdict();
+        boolean locked = owner.getJournalKeeper().isEnabled();
+        String verdict = !session.isPassed() && !locked
+                ? "Контроль не пройден. Можно пройти контроль заново." : session.getVerdict();
         StringBuilder sb = new StringBuilder();
         sb.append("Правильных ответов: ").append(score)
           .append(" из ").append(session.getCount()).append('.').append('\n');
@@ -116,13 +118,17 @@ public class TestPanel extends javax.swing.JPanel {
                     + ". Переход к вводу исходных данных.");
             owner.showCard(MainFrame.CARD_INPUT);
         } else {
-            sb.append('\n').append('\n')
-              .append("Повторить контроль можно только с разрешения преподавателя.");
+            if (locked) {
+                sb.append('\n').append('\n')
+                  .append("Повторить контроль можно только с разрешения преподавателя.");
+            }
             JOptionPane.showMessageDialog(this, sb.toString(),
                     "Результат входного контроля", JOptionPane.WARNING_MESSAGE);
-            owner.setStatus("Входной контроль не пройден, оценка " + score
-                    + " (требуется не менее " + QuestionBank.PASS_MARK + ").");
-            btnAnswer.setText("Пройти контроль заново");
+            if (!owner.getJournalKeeper().warnIfUnsaved()) {
+                owner.setStatus("Входной контроль не пройден, оценка " + score
+                        + " (требуется не менее " + QuestionBank.PASS_MARK + ").");
+            }
+            btnAnswer.setText(locked ? "Вернуться ко входу" : "Пройти контроль заново");
             btnAnswer.setEnabled(true);
             session = null;
         }
@@ -203,7 +209,11 @@ public class TestPanel extends javax.swing.JPanel {
 
     private void btnAnswerActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAnswerActionPerformed
         if (session == null) {
-            startNewSession();
+            if (owner.getJournalKeeper().isEnabled()) {
+                owner.showCard(MainFrame.CARD_LOGIN);
+            } else {
+                startNewSession();
+            }
             return;
         }
         int option = selectedOption();

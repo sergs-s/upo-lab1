@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.IvParameterSpec;
@@ -57,10 +58,9 @@ import javax.crypto.spec.SecretKeySpec;
  * обучающегося без пароля преподавателя нельзя. При смене пароля прежние
  * записи не расшифровываются и удаляются.
  *
- * Журнал никогда не останавливает программу: запись, которая не читается,
- * не разбирается или не проходит проверку, удаляется молча – считается,
- * что её нет и не было. Ошибки записи возвращаются признаком неуспеха,
- * исключений наружу не выходит. Удаляются только файлы записей журнала:
+ * Запись удаляется при подтверждённом повреждении данных. Ошибка доступа
+ * запрещает новый вход под тем же именем до успешного чтения файла.
+ * Ошибки записи возвращаются признаком неуспеха. Удаляются только файлы записей:
  * саму папку и посторонние файлы в ней журнал не трогает.
  */
 public final class Journal {
@@ -83,6 +83,8 @@ public final class Journal {
     private static final long DAY = 24L * 60 * 60 * 1000;
 
     private final Path folder;
+    // Неудавшаяся запись отрицательной оценки не даёт права на пересдачу.
+    private final Map<String, JournalRecord> pending = new ConcurrentHashMap<>();
     private final byte[] cipherKey;
     private final byte[] macKey;
 
@@ -196,23 +198,36 @@ public final class Journal {
      */
     public JournalRecord load(String name, String group) {
         try {
-            return read(fileFor(key(name, group)));
-        } catch (RuntimeException e) {
+            return loadForLogin(name, group);
+        } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
-    /** Читает и проверяет файл записи; при любой неудаче удаляет его и возвращает null. */
-    private JournalRecord read(Path file) {
-        if (!Files.isRegularFile(file)) {
+    /** При входе нельзя принять временную недоступность за отсутствие записи. */
+    public JournalRecord loadForLogin(String name, String group) throws IOException {
+        String key = key(name, group);
+        JournalRecord waiting = pending.get(key);
+        return waiting != null ? waiting : read(fileFor(key));
+    }
+
+    private JournalRecord read(Path file) throws IOException {
+        return read(file, true);
+    }
+
+    private JournalRecord read(Path file, boolean removeInvalid) throws IOException {
+        if (Files.notExists(file)) {
             return null;
+        }
+        if (!Files.isRegularFile(file)) {
+            throw new IOException("Запись журнала недоступна");
+        }
+        byte[] bytes;
+        try (InputStream in = Files.newInputStream(file)) {
+            bytes = readAll(in, 4 * 1024 * 1024);
         }
         JournalRecord r = null;
         try {
-            byte[] bytes;
-            try (InputStream in = Files.newInputStream(file)) {
-                bytes = readAll(in, 4 * 1024 * 1024);
-            }
             Properties p = new Properties();
             try (Reader reader = new StringReader(decode(bytes))) {
                 p.load(reader);
@@ -226,11 +241,16 @@ public final class Journal {
             } else if (!valid(r)) {
                 r = null;
             }
-        } catch (IOException | RuntimeException | GeneralSecurityException e) {
+        } catch (IllegalArgumentException | java.nio.charset.CharacterCodingException e) {
             r = null;
+        } catch (GeneralSecurityException e) {
+            throw new IOException(e);
         }
         if (r == null) {
-            deleteQuietly(file);
+            if (!removeInvalid) {
+                throw new IOException("Существующая запись не проверена");
+            }
+            Files.deleteIfExists(file);
         }
         return r;
     }
@@ -246,13 +266,9 @@ public final class Journal {
     }
 
     /** Строгое декодирование UTF-8: испорченный текст – недействительная запись. */
-    private static String decode(byte[] bytes) throws IOException {
-        try {
-            return StandardCharsets.UTF_8.newDecoder()
-                    .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
-        } catch (java.nio.charset.CharacterCodingException e) {
-            throw new IOException(e);
-        }
+    private static String decode(byte[] bytes) throws java.nio.charset.CharacterCodingException {
+        return StandardCharsets.UTF_8.newDecoder()
+                .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
     }
 
     private static byte[] readAll(InputStream in, int limit) throws IOException {
@@ -275,11 +291,16 @@ public final class Journal {
     public List<JournalRecord> list() {
         List<JournalRecord> out = new ArrayList<JournalRecord>();
         for (Path f : files()) {
-            JournalRecord r = read(f);
-            if (r != null) {
-                out.add(r);
+            try {
+                JournalRecord r = read(f);
+                if (r != null && !pending.containsKey(r.key())) {
+                    out.add(r);
+                }
+            } catch (IOException | RuntimeException e) {
+                // Ошибка доступа не доказывает повреждение записи.
             }
         }
+        out.addAll(pending.values());
         return out;
     }
 
@@ -315,7 +336,12 @@ public final class Journal {
     public int purge(long now) {
         int removed = 0;
         for (Path f : files()) {
-            JournalRecord r = read(f);
+            JournalRecord r;
+            try {
+                r = read(f);
+            } catch (IOException | RuntimeException e) {
+                continue;
+            }
             if (r == null) {
                 removed++;
             } else if (now - r.getModified() > MAX_AGE_DAYS * DAY) {
@@ -339,6 +365,11 @@ public final class Journal {
         try {
             Files.createDirectories(folder);
             String key = r.key();
+            Path target = fileFor(key);
+            JournalRecord previous = read(target, false);
+            if (previous != null && previous.getCreated() != r.getCreated()) {
+                return false;
+            }
             Properties p = new Properties();
             r.write(p);
             seal(p, r, key);
@@ -348,12 +379,16 @@ public final class Journal {
                     Writer w = new OutputStreamWriter(out, StandardCharsets.UTF_8)) {
                 w.write(text);
             }
-            Path target = fileFor(key);
-            try {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException | UnsupportedOperationException e) {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            if (previous == null) {
+                // Пока готовился временный файл, запись могла появиться снова.
+                Files.move(tmp, target);
+            } else {
+                try {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE);
+                } catch (IOException | UnsupportedOperationException e) {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
             }
             tmp = null;
             return true;
@@ -416,9 +451,36 @@ public final class Journal {
         return sb.toString();
     }
 
+    /** До записи на диск оценка доступна преподавателю и запрещает пересдачу. */
+    public void rememberFailure(JournalRecord r) {
+        if (!r.isFailed()) {
+            throw new IllegalArgumentException();
+        }
+        pending.put(r.key(), r);
+    }
+
+    public boolean hasPendingFailures() {
+        return !pending.isEmpty();
+    }
+
+    /** Выполняется в очереди записи. Не воссоздаёт удалённую преподавателем оценку. */
+    public synchronized boolean retryFailures() {
+        for (JournalRecord r : pending.values()) {
+            if (save(r)) {
+                pending.remove(r.key(), r);
+            }
+        }
+        return pending.isEmpty();
+    }
+
     /** Удаляет запись обучающегося. */
-    public boolean delete(JournalRecord r) {
-        return deleteQuietly(fileFor(r.key()));
+    public synchronized boolean delete(JournalRecord r) {
+        Path file = fileFor(r.key());
+        boolean removed = Files.isRegularFile(file) && deleteQuietly(file);
+        if (removed || Files.notExists(file)) {
+            return pending.remove(r.key()) != null || removed;
+        }
+        return false;
     }
 
     /**
@@ -426,8 +488,13 @@ public final class Journal {
      *
      * @return число удалённых файлов
      */
-    public int deleteAll() {
+    public synchronized int deleteAll() {
         int n = 0;
+        for (JournalRecord r : pending.values()) {
+            if (delete(r)) {
+                n++;
+            }
+        }
         for (Path f : files()) {
             if (deleteQuietly(f)) {
                 n++;

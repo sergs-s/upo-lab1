@@ -283,8 +283,13 @@ public class InputPanel extends javax.swing.JPanel {
         d.setInterval(parse(txtInterval.getText(), "интервал измерений", parseErrors));
         d.setOrbitHeight(parse(txtOrbitHeight.getText(), "высота орбиты", parseErrors));
         d.setTrackDistance(parse(txtTrackDistance.getText(), "расстояние до трассы", parseErrors));
-        d.setSigmaRange(parse(txtSigmaRange.getText(), "СКО измерения дальности", parseErrors));
-        d.setSigmaVelocity(parse(txtSigmaVelocity.getText(), "СКО измерения скорости", parseErrors));
+        // Пустое необязательное поле не должно попадать в файл журнала как NaN.
+        if (d.getMeasured().hasRange() || !txtSigmaRange.getText().trim().isEmpty()) {
+            d.setSigmaRange(parse(txtSigmaRange.getText(), "СКО измерения дальности", parseErrors));
+        }
+        if (d.getMeasured().hasVelocity() || !txtSigmaVelocity.getText().trim().isEmpty()) {
+            d.setSigmaVelocity(parse(txtSigmaVelocity.getText(), "СКО измерения скорости", parseErrors));
+        }
         d.setDegree((Integer) spnDegree.getValue());
         d.setSampleSize((Integer) spnSample.getValue());
         d.setStep(parse(txtStep.getText(), "шаг измерений", parseErrors));
@@ -301,7 +306,11 @@ public class InputPanel extends javax.swing.JPanel {
             return Double.NaN;
         }
         try {
-            return Double.parseDouble(t);
+            double value = Double.parseDouble(t);
+            if (!Double.isFinite(value)) {
+                throw new NumberFormatException();
+            }
+            return value;
         } catch (NumberFormatException e) {
             errors.append("Не число: ").append(what)
                   .append(" («").append(s.trim()).append("»).\n");
@@ -348,7 +357,7 @@ public class InputPanel extends javax.swing.JPanel {
                 d.getMeasured().hasVelocity());
 
         double avg = d.averagingInterval();
-        lblAveragingValue.setText(Double.isNaN(avg) ? "–" : num(round(avg, 4)) + " с");
+        lblAveragingValue.setText(Double.isFinite(avg) ? num(round(avg, 4)) + " с" : "–");
 
         StringBuilder sb = new StringBuilder(parseErrors);
         boolean fatal = parseErrors.length() > 0;

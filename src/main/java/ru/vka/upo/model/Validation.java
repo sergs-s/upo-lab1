@@ -54,11 +54,11 @@ public final class Validation {
     public static List<Issue> check(InputData d) {
         List<Issue> issues = new ArrayList<>();
 
-        if (d.getInterval() <= 0) {
+        if (!Double.isFinite(d.getInterval()) || d.getInterval() <= 0) {
             issues.add(new Issue("interval",
                     "Интервал измерений должен быть больше нуля.", true));
         }
-        if (d.getStep() <= 0) {
+        if (!Double.isFinite(d.getStep()) || d.getStep() <= 0) {
             issues.add(new Issue("step",
                     "Шаг измерений должен быть больше нуля.", true));
         }
@@ -95,12 +95,14 @@ public final class Validation {
                     + " с. Уменьшите объём выборки или шаг измерений.", true));
         }
 
-        if (d.getMeasured().hasRange() && d.getSigmaRange() <= 0) {
+        if (d.getMeasured().hasRange()
+                && (!Double.isFinite(d.getSigmaRange()) || d.getSigmaRange() <= 0)) {
             issues.add(new Issue("sigmaRange",
                     "При измерении дальности СКО измерения дальности должно быть "
                     + "больше нуля.", true));
         }
-        if (d.getMeasured().hasVelocity() && d.getSigmaVelocity() <= 0) {
+        if (d.getMeasured().hasVelocity()
+                && (!Double.isFinite(d.getSigmaVelocity()) || d.getSigmaVelocity() <= 0)) {
             issues.add(new Issue("sigmaVelocity",
                     "При измерении радиальной скорости СКО измерения скорости должно быть "
                     + "больше нуля.", true));
@@ -108,11 +110,11 @@ public final class Validation {
 
         // высота орбиты и расстояние до трассы задаются при любом измерителе:
         // у бортового измерителя он и объект лишь меняются местами
-        if (d.getOrbitHeight() <= 0) {
+        if (!Double.isFinite(d.getOrbitHeight()) || d.getOrbitHeight() <= 0) {
             issues.add(new Issue("orbitHeight",
                     "Высота орбиты должна быть больше нуля.", true));
         }
-        if (d.getTrackDistance() < 0) {
+        if (!Double.isFinite(d.getTrackDistance()) || d.getTrackDistance() < 0) {
             issues.add(new Issue("trackDistance",
                     "Расстояние до трассы не может быть отрицательным.", true));
         }

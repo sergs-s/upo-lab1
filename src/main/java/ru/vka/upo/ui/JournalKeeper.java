@@ -35,13 +35,16 @@ final class JournalKeeper {
     private final ExecutorService writer;
     /** Запись, которая ведётся сейчас; null – журнал для текущего входа не ведётся. */
     private JournalRecord active;
-    /** Содержимое последней отправленной на запись версии – чтобы не писать одно и то же. */
+    /** Только поток записи: сравнение проводится в порядке очереди, после записи на диск. */
+    private JournalRecord savedSession;
     private String lastSnapshot;
+    private JournalRecord deleting;
+    private volatile boolean unsavedFailure;
     /** Экран, показанный последним. */
     private String screen = "";
     /** Ключ обучающегося, работавшего с программой последним. */
     private String lastKey;
-    private volatile boolean failed;
+    private boolean failed;
     /** Сохранение раз в минуту; null, если журнал отключён. */
     private Timer timer;
 
@@ -69,6 +72,7 @@ final class JournalKeeper {
         // сменой экрана или нажатием кнопки
         timer = new Timer(60000, e -> {
             owner.storeNotebookPage();
+            retryFailures();
             save();
         });
         timer.setRepeats(true);
@@ -80,12 +84,21 @@ final class JournalKeeper {
         return journal != null;
     }
 
-    /** Запись обучающегося из журнала или null (в том числе при отключённом журнале). */
-    JournalRecord find(Student s) {
+    /** Проверяем вход после предыдущих записей, не задерживая поток Swing. */
+    void find(Student s, java.util.function.Consumer<JournalRecord> accept, Runnable unavailable) {
         if (journal == null || s == null || s.isTeacher()) {
-            return null;
+            accept.accept(null);
+            return;
         }
-        return journal.load(s.getName(), s.getGroup());
+        final Journal j = journal;
+        writer.submit(() -> {
+            try {
+                JournalRecord r = j.loadForLogin(s.getName(), s.getGroup());
+                SwingUtilities.invokeLater(() -> accept.accept(r));
+            } catch (java.io.IOException | RuntimeException e) {
+                SwingUtilities.invokeLater(unavailable);
+            }
+        });
     }
 
     /**
@@ -95,7 +108,7 @@ final class JournalKeeper {
      */
     void onLogin(Student s) {
         active = null;
-        lastSnapshot = null;
+        failed = false;
         if (journal == null || s == null || s.isTeacher()) {
             return;
         }
@@ -130,7 +143,6 @@ final class JournalKeeper {
         JournalRecord.copy(r.getNotebook(), owner.getNotebook());
         owner.restoreInputFields(d, s.getVariant());
         active = r;
-        lastSnapshot = null;
         if (r.getScore() == null && Settings.testEnabled()) {
             return MainFrame.CARD_WELCOME;
         }
@@ -163,7 +175,6 @@ final class JournalKeeper {
             active.setCreated(System.currentTimeMillis());
         }
         active.setScore(score);
-        lastSnapshot = null;
         save();
     }
 
@@ -188,7 +199,7 @@ final class JournalKeeper {
 
     /** Сохраняет работу, если она изменилась со времени прошлой записи. */
     void save() {
-        if (journal == null || active == null) {
+        if (journal == null || active == null || deleting == active) {
             return;
         }
         Student s = owner.getStudent();
@@ -205,18 +216,57 @@ final class JournalKeeper {
         r.setScreen(screen.isEmpty() ? active.getScreen() : screen);
         r.setData(owner.getInputData());
         r.setNotebook(owner.getNotebook());
-        java.util.Properties p = new java.util.Properties();
-        r.write(p);
-        p.remove("modified");
-        String snapshot = new java.util.TreeMap<Object, Object>(p).toString();
-        if (snapshot.equals(lastSnapshot)) {
+        r.setModified(Math.max(System.currentTimeMillis(), r.getCreated()));
+        final Journal j = journal;
+        if (r.isFailed()) {
+            j.rememberFailure(r);
+            active = null;
+            retryFailures();
             return;
         }
-        lastSnapshot = snapshot;
-        r.setModified(Math.max(System.currentTimeMillis(), r.getCreated()));
+        java.util.Properties p = new java.util.Properties();
+        r.write(p);
+        p.setProperty("score", String.valueOf(r.getScore()));
+        p.remove("modified");
+        String snapshot = new java.util.TreeMap<Object, Object>(p).toString();
         active.setScreen(r.getScreen());
+        final JournalRecord session = active;
+        writer.submit(() -> {
+            if (session == savedSession && snapshot.equals(lastSnapshot)) {
+                return;
+            }
+            boolean ok = j.save(r);
+            savedSession = session;
+            lastSnapshot = ok ? snapshot : null;
+            SwingUtilities.invokeLater(() -> {
+                if (session == active) {
+                    report(ok);
+                }
+            });
+        });
+    }
+
+    private void retryFailures() {
         final Journal j = journal;
-        writer.submit(() -> report(j.save(r)));
+        writer.submit(() -> {
+            boolean ok = j.retryFailures();
+            if (unsavedFailure == ok) {
+                unsavedFailure = !ok;
+                SwingUtilities.invokeLater(() -> {
+                    if (!warnIfUnsaved()) {
+                        owner.setStatus("Журнал обучающихся снова доступен.");
+                    }
+                });
+            }
+        });
+    }
+
+    boolean warnIfUnsaved() {
+        if (!unsavedFailure || journal == null || !journal.hasPendingFailures()) {
+            return false;
+        }
+        owner.setStatus("Оценка не записана на диск. Пересдача заблокирована. Обратитесь к преподавателю.");
+        return true;
     }
 
     private void report(boolean ok) {
@@ -224,10 +274,10 @@ final class JournalKeeper {
             return;
         }
         failed = !ok;
-        SwingUtilities.invokeLater(() -> owner.setStatus(ok
+        owner.setStatus(ok
                 ? "Журнал обучающихся снова записывается."
                 : "Записать работу в журнал не удалось (папка «БД» недоступна): "
-                        + "работа продолжается, но при закрытии программы не сохранится."));
+                        + "работа продолжается, но при закрытии программы не сохранится.");
     }
 
     /**
@@ -235,10 +285,10 @@ final class JournalKeeper {
      * текущим измеряемым параметрам, по каждому записан вывод и отчёт
      * сохранён (вызывается после успешной записи отчёта).
      *
-     * @return true, если запись удалена
+     * @return true, если удаление поставлено в очередь
      */
     boolean finishIfComplete() {
-        if (journal == null || active == null) {
+        if (journal == null || active == null || deleting != null) {
             return false;
         }
         Notebook nb = owner.getNotebook();
@@ -252,12 +302,25 @@ final class JournalKeeper {
         }
         final JournalRecord done = active;
         final Journal j = journal;
-        active = null;
-        lastSnapshot = null;
+        deleting = done;
         writer.submit(() -> {
-            j.delete(done);
+            boolean removed = j.delete(done);
+            SwingUtilities.invokeLater(() -> {
+                deleting = null;
+                if (active != done) {
+                    return;
+                }
+                if (removed) {
+                    active = null;
+                    owner.setStatus("Работа завершена, запись в журнале удалена.");
+                } else {
+                    owner.setStatus("Не удалось удалить запись журнала. Для повторной попытки снова сохраните отчёт.");
+                    if (!writer.isShutdown()) {
+                        save();
+                    }
+                }
+            });
         });
-        owner.setStatus("Работа завершена, запись в журнале удалена.");
         return true;
     }
 
@@ -267,6 +330,7 @@ final class JournalKeeper {
             return;
         }
         owner.storeNotebookPage();
+        retryFailures();
         save();
         timer.stop();
         writer.shutdown();
@@ -294,7 +358,6 @@ final class JournalKeeper {
         int removed = old == null ? 0 : old.deleteAll();
         journal = writer == null ? null : Journal.standard();
         active = null;
-        lastSnapshot = null;
         return removed;
     }
 

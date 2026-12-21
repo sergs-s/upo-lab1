@@ -104,8 +104,11 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         try {
             InputData d = collect();
             double avg = d.averagingInterval();
-            lblAveragingValue.setText(Double.isNaN(avg) ? "–" : num(round(avg, 4)) + " с");
+            boolean valid = Double.isFinite(avg) && d.getStep() > 0;
+            btnOk.setEnabled(valid);
+            lblAveragingValue.setText(valid ? num(round(avg, 4)) + " с" : "–");
         } catch (RuntimeException e) {
+            btnOk.setEnabled(false);
             lblAveragingValue.setText("–");
         }
     }
@@ -119,7 +122,7 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         try {
             d.setStep(Double.parseDouble(s));
         } catch (NumberFormatException e) {
-            d.setStep(base.getStep());
+            d.setStep(Double.NaN);
         }
         d.setAnchor((Integer) spnAnchor.getValue());
         return d;
@@ -277,6 +280,9 @@ public class ModeParamsPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_btnAnchorMiddleActionPerformed
 
     private void btnOkActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnOkActionPerformed
+        if (!btnOk.isEnabled()) {
+            return;
+        }
         result = collect();
         finish();
     }//GEN-LAST:event_btnOkActionPerformed
