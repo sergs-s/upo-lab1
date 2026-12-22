@@ -4,6 +4,8 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.image.BufferedImage;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.Locale;
 import javax.imageio.ImageIO;
@@ -47,6 +49,15 @@ public final class SmoothingCheck {
         SmoothingModel m = new SmoothingModel(d, 12345L);
         double limit = Math.toRadians(SmoothingModel.MIN_ELEVATION_DEG);
         double traverse = m.getOrbit().closestApproachTime();
+        double deviation = 0;
+        for (int i = 0; i < SmoothingModel.COUNT; i++) {
+            Flight3D.Vec delta = Flight3D.position(m.getOrbit(), m.time(i))
+                    .plus(Flight3D.STATION.mul(-1));
+            double range = Math.sqrt(delta.dot(delta)) * ru.vka.upo.core.Trajectory.Orbital.EARTH_RADIUS;
+            deviation = Math.max(deviation, Math.abs(range - m.trueRange(i)));
+        }
+        System.out.printf(Locale.ROOT, "3D: максимальное расхождение дальности %.9g м%n", deviation);
+        check("3D: дальность совпадает для 60 измерений", deviation < 1e-6);
 
         System.out.printf(Locale.ROOT, "Вариант 1: H = %.0f км, до трассы %.0f км, СКО %.0f м%n",
                 d.getOrbitHeight(), d.getTrackDistance(), d.getSigmaRange());
@@ -232,6 +243,7 @@ public final class SmoothingCheck {
                 System.out.println("Отрисовано: " + out.getPath());
             }
             f.dispose();
+            checkScene(dir, size[0], size[1]);
         }
         // обе степени на середине показа (после 3 сглаженных участков); степень
         // меняется на ходу – та же реализация шума пересглаживается
@@ -252,6 +264,77 @@ public final class SmoothingCheck {
             System.out.println("Отрисовано: " + out.getPath());
         }
         f.dispose();
+    }
+
+    private static Object field(Object object, String name) throws Exception {
+        java.lang.reflect.Field f = object.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(object);
+    }
+
+    private static BufferedImage snapshot(Component panel) {
+        BufferedImage img = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        panel.printAll(g);
+        g.dispose();
+        return img;
+    }
+
+    private static void checkScene(String dir, int width, int height) throws Exception {
+        SmoothingFrame f = SmoothingFrame.createHidden(7L);
+        try {
+            f.setSize(width, height);
+            f.addNotify();
+            f.validate();
+            layout(f);
+            javax.swing.AbstractButton flat = (javax.swing.AbstractButton) field(f, "flat");
+            javax.swing.AbstractButton spatial = (javax.swing.AbstractButton) field(f, "spatial");
+            javax.swing.AbstractButton expand = (javax.swing.AbstractButton) field(f, "expand");
+            Flight3D scene = (Flight3D) field(f, "space");
+            Component flight = (Component) field(f, "flight");
+            check("2D при открытии", flat.isSelected() && !scene.isVisible());
+            java.awt.Dimension size = flight.getSize();
+            Object model = field(f, "model");
+            f.advance(15, .5);
+            spatial.doClick(0);
+            f.validate();
+            layout(f);
+            check("3D в границах прежней панели", scene.isVisible() && scene.getSize().equals(size));
+            String prefix = "scene_" + width;
+            ImageIO.write(snapshot(f.getContentPane()), "png", new File(dir, prefix + ".png"));
+            double zoom = (Double) field(scene, "zoom");
+            scene.dispatchEvent(new MouseWheelEvent(scene, MouseEvent.MOUSE_WHEEL, 1, 0, 40, 40,
+                    40, 40, 0, false, 0, 1, -1, -.5));
+            check("Дробное вращение колеса", (Double) field(scene, "zoom") > zoom);
+            double yaw = (Double) field(scene, "yaw");
+            for (int event : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED}) {
+                scene.dispatchEvent(new MouseEvent(scene, event, 1, 0,
+                        event == MouseEvent.MOUSE_PRESSED ? 30 : 100, 80, 0, 0, 1, false, MouseEvent.BUTTON1));
+            }
+            check("Поворот сцены", (Double) field(scene, "yaw") != yaw);
+            scene.resetView();
+            check("Сброс ракурса и масштаба", (Double) field(scene, "yaw") == yaw
+                    && (Double) field(scene, "zoom") == zoom);
+            expand.doClick(0);
+            f.validate();
+            layout(f);
+            check("Развёрнутая сцена", scene.getWidth() > size.width && scene.getHeight() > size.height);
+            ImageIO.write(snapshot(scene), "png", new File(dir, prefix + "_large.png"));
+            scene.overhead();
+            ImageIO.write(snapshot(scene), "png", new File(dir, prefix + "_top.png"));
+            flat.doClick(0);
+            f.validate();
+            layout(f);
+            check("Возврат в 2D без смены измерений", !expand.isSelected() && flight.isVisible()
+                    && flight.getSize().equals(size) && field(f, "model") == model
+                    && (Integer) field(f, "shown") == 15 && (Double) field(f, "phase") == .5);
+            spatial.doClick(0);
+            f.advance(45, 0);
+            check("3D дошёл до конца пролёта", (Integer) field(scene, "shown") == 60
+                    && (Double) field(scene, "time") == ((SmoothingModel) model).time(59));
+        } finally {
+            f.dispose();
+        }
     }
 
     private static void layout(Component c) {

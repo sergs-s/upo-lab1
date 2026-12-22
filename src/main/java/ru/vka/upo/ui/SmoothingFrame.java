@@ -36,6 +36,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JToggleButton;
+import javax.swing.ButtonGroup;
+import java.awt.CardLayout;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -99,6 +102,10 @@ public class SmoothingFrame extends JFrame {
     private long seed = System.nanoTime();
 
     private final FlightView flight = new FlightView();
+    private final Flight3D space = new Flight3D();
+    private final JToggleButton flat = new JToggleButton("2D", true);
+    private final JToggleButton spatial = new JToggleButton("3D");
+    private final JToggleButton expand = new JToggleButton("Развернуть");
     private final RangeChart chart = new RangeChart();
     private final FormulaPanel formulas = new FormulaPanel();
     private final TableModel tableModel = new TableModel();
@@ -135,7 +142,7 @@ public class SmoothingFrame extends JFrame {
     private boolean flash;
     private final Timer flashTimer = new Timer(FLASH_MS, e -> {
         flash = false;
-        flight.repaint();
+        refreshFlight();
     });
 
     private SmoothingFrame(Window owner) {
@@ -148,8 +155,49 @@ public class SmoothingFrame extends JFrame {
         chartBlock.add(formulas, BorderLayout.SOUTH);
         chartBlock.setBorder(BorderFactory.createTitledBorder("Дальность: истинная, измерения, полином"));
         JPanel flightBlock = new JPanel(new BorderLayout());
-        flightBlock.add(flight, BorderLayout.CENTER);
+        CardLayout views = new CardLayout();
+        JPanel scene = new JPanel(views);
+        scene.add(flight, "2D");
+        scene.add(space, "3D");
+        ButtonGroup dimensions = new ButtonGroup();
+        dimensions.add(flat);
+        dimensions.add(spatial);
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        tabs.add(flat);
+        tabs.add(spatial);
+        JButton overhead = new JButton("Сверху");
+        overhead.setToolTipText("Посмотреть на трассу со стороны зенита измерителя");
+        overhead.addActionListener(e -> space.overhead());
+        JButton resetView = new JButton("Сброс вида");
+        resetView.setToolTipText("Вернуть исходный ракурс и масштаб");
+        resetView.addActionListener(e -> space.resetView());
+        JPanel camera = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
+        for (javax.swing.AbstractButton button : new javax.swing.AbstractButton[]{
+                flat, spatial, overhead, resetView, expand}) {
+            button.setMargin(new Insets(2, 5, 2, 5));
+            if (button != flat && button != spatial) ScreenLayout.fitCaption(button);
+        }
+        camera.add(overhead);
+        camera.add(resetView);
+        camera.add(expand);
+        camera.setVisible(false);
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.add(tabs, BorderLayout.WEST);
+        flat.setToolTipText("Плоская схема пролёта");
+        spatial.setToolTipText("<html>Пространственная схема пролёта. Карта условная, модели увеличены."
+                + "<br>Модели Jason-1 и антенны DSN — NASA. Карта — Natural Earth.</html>");
+        expand.setToolTipText("Развернуть или свернуть сцену. Клавиша Esc возвращает общий вид");
+        bar.add(camera, BorderLayout.EAST);
+        flightBlock.add(bar, BorderLayout.NORTH);
+        flightBlock.add(scene, BorderLayout.CENTER);
         flightBlock.setBorder(BorderFactory.createTitledBorder("Пролёт объекта над пунктом"));
+        spatial.addItemListener(e -> {
+            boolean active = spatial.isSelected();
+            if (!active) expand.setSelected(false);
+            camera.setVisible(active);
+            views.show(scene, active ? "3D" : "2D");
+            refreshFlight();
+        });
         JPanel top = new JPanel(new GridLayout(1, 2, 8, 0));
         top.add(flightBlock);
         top.add(chartBlock);
@@ -218,6 +266,22 @@ public class SmoothingFrame extends JFrame {
 
         setLayout(new BorderLayout());
         add(center, BorderLayout.CENTER);
+        expand.addItemListener(e -> {
+            boolean large = expand.isSelected();
+            expand.setText(large ? "Свернуть" : "Развернуть");
+            if (large) {
+                getContentPane().remove(center);
+                add(flightBlock, BorderLayout.CENTER);
+            } else {
+                top.add(flightBlock, 0);
+                add(center, BorderLayout.CENTER);
+            }
+            getContentPane().revalidate();
+            getContentPane().repaint();
+        });
+        getRootPane().registerKeyboardAction(e -> expand.setSelected(false),
+                javax.swing.KeyStroke.getKeyStroke("ESCAPE"),
+                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
         add(south, BorderLayout.SOUTH);
 
         Dimension screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
@@ -317,7 +381,7 @@ public class SmoothingFrame extends JFrame {
         phase = shown > 0 && shown < SmoothingModel.COUNT ? fraction : 0;
         // объект уже отошёл от точки измерения – вспышка погасла
         flash = flash && phase == 0;
-        flight.repaint();
+        refreshFlight();
         chart.repaint();
     }
 
@@ -398,7 +462,7 @@ public class SmoothingFrame extends JFrame {
                 updateButtons();
             }
         } else {
-            flight.repaint();
+            refreshFlight();
             chart.repaint();
         }
     }
@@ -447,12 +511,20 @@ public class SmoothingFrame extends JFrame {
         return shown / SmoothingModel.SEGMENT;
     }
 
+    private void refreshFlight() {
+        if (spatial.isSelected()) {
+            space.updateScene(model, now(), shown, flash);
+        } else {
+            flight.repaint();
+        }
+    }
+
     private void refresh() {
         tableModel.fireTableDataChanged();
         stats.setText(statsText());
         counter.setText("Измерений: " + shown + " из " + SmoothingModel.COUNT);
         formulas.update();
-        flight.repaint();
+        refreshFlight();
         chart.repaint();
         updateButtons();
     }

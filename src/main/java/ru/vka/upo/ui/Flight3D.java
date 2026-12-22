@@ -1,0 +1,376 @@
+package ru.vka.upo.ui;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.Random;
+import javax.swing.*;
+import ru.vka.upo.core.Trajectory;
+import static java.lang.Math.*;
+
+/** Локальная система координат: X вдоль трассы, Y к зениту, Z поперёк трассы.
+ * Радиус Земли принят за единицу. Положение станции на карте условное. */
+final class Flight3D extends JPanel {
+    private static final Color CYAN = new Color(0x75edff);
+    private static final Color GOLD = new Color(0xffd36a);
+    private static final Color SKY = new Color(0x081830);
+    private static final double R = Trajectory.Orbital.EARTH_RADIUS;
+    private double yaw, elevation, zoom;
+    private Point drag;
+    private SmoothingModel model;
+    private double time;
+    private int shown;
+    private boolean flash;
+    private BufferedImage background;
+    private Camera camera;
+
+    Flight3D() {
+        resetView();
+        setBackground(SKY);
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        setToolTipText("Перетаскивание — вращение, колесо — масштаб, двойной щелчок — сброс вида");
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) drag = e.getPoint();
+            }
+            @Override public void mouseDragged(MouseEvent e) {
+                if (drag == null) return;
+                yaw += (drag.x - e.getX()) * .009;
+                elevation = max(.07, min(PI / 2, elevation + (e.getY() - drag.y) * .009));
+                drag = e.getPoint();
+                invalidateView();
+            }
+            @Override public void mouseReleased(MouseEvent e) { drag = null; }
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) resetView();
+            }
+            @Override public void mouseWheelMoved(MouseWheelEvent e) {
+                zoom = max(.24, min(3, zoom * pow(1.13, -e.getPreciseWheelRotation())));
+                invalidateView();
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
+        addMouseWheelListener(mouse);
+    }
+
+    void resetView() {
+        yaw = -.38;
+        elevation = .41;
+        zoom = 1;
+        invalidateView();
+    }
+
+    void overhead() {
+        yaw = 0;
+        elevation = PI / 2;
+        zoom = 1;
+        invalidateView();
+    }
+
+    private void invalidateView() {
+        background = null;
+        repaint();
+    }
+
+    void updateScene(SmoothingModel m, double t, int count, boolean measuring) {
+        if (model != m) background = null;
+        model = m;
+        time = t;
+        shown = count;
+        flash = measuring;
+        repaint();
+    }
+
+    static final class Vec {
+        final double x, y, z;
+        Vec(double x, double y, double z) { this.x = x; this.y = y; this.z = z; }
+        Vec mul(double a) { return new Vec(x * a, y * a, z * a); }
+        Vec plus(Vec b) { return new Vec(x + b.x, y + b.y, z + b.z); }
+        double dot(Vec b) { return x * b.x + y * b.y + z * b.z; }
+        Vec unit() { return mul(1 / sqrt(dot(this))); }
+    }
+
+    static final Vec STATION = new Vec(0, 1, 0);
+
+    static Vec position(Trajectory.Orbital orbit, double t) {
+        double a = orbit.angularRate() * (t - orbit.closestApproachTime());
+        double b = orbit.minCentralAngle();
+        return new Vec(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).mul(orbit.getOrbitRadius() / R);
+    }
+
+    private final class Camera {
+        final Vec right = new Vec(cos(yaw), 0, -sin(yaw));
+        final Vec up = new Vec(-sin(yaw) * sin(elevation), cos(elevation), -cos(yaw) * sin(elevation));
+        final Vec eye = new Vec(sin(yaw) * cos(elevation), sin(elevation), cos(yaw) * cos(elevation));
+        final double scale = min(getWidth() * .84, (getHeight() - 55) * 2.05) * zoom;
+        final double cx = getWidth() * .5;
+        // При отдалении плавно переводим фокус со станции на центр Земли.
+        final double focus = min(1, max(0, (zoom - .28) / .43));
+        final double cy = getHeight() * .51 + scale * up.y * 1.045 * focus;
+        double x(Vec v) { return cx + scale * right.dot(v); }
+        double y(Vec v) { return cy - scale * up.dot(v); }
+        boolean visible(Vec v) {
+            double z = eye.dot(v);
+            return z >= 0 || v.dot(v) - z * z >= 1;
+        }
+        void line(Graphics2D g, Vec a, Vec b) {
+            g.draw(new Line2D.Double(x(a), y(a), x(b), y(b)));
+        }
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        int w = getWidth(), h = getHeight();
+        if (model == null || w < 100 || h < 90) return;
+        if (background == null || background.getWidth() != w || background.getHeight() != h) {
+            camera = new Camera();
+            background = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            Graphics2D layer = background.createGraphics();
+            prepare(layer);
+            earth(layer, w, h);
+            orbit(layer);
+            layer.dispose();
+        }
+        Graphics2D g = (Graphics2D) graphics.create();
+        prepare(g);
+        g.drawImage(background, 0, 0, null);
+        Vec sat = position(model.getOrbit(), time);
+        Vec foot = sat.unit();
+        if (camera.visible(foot)) {
+            g.setColor(new Color(180, 229, 255, 175));
+            g.setStroke(new BasicStroke(1, 0, 0, 1, new float[]{2, 4}, 0));
+            camera.line(g, sat, foot);
+            g.fill(new Ellipse2D.Double(camera.x(foot)-3, camera.y(foot)-3, 6, 6));
+        }
+        g.setStroke(new BasicStroke(flash ? 3f : 1.7f));
+        g.setColor(flash ? new Color(0xff705e) : GOLD);
+        camera.line(g, STATION, sat);
+        g.setColor(GOLD);
+        for (int i = 0; i < shown; i++) {
+            Vec p = position(model.getOrbit(), model.time(i));
+            g.fill(new Ellipse2D.Double(camera.x(p) - 2, camera.y(p) - 2, 4, 4));
+        }
+        antenna(g, sat);
+        satellite(g, sat);
+        overlay(g, w, h);
+        g.dispose();
+    }
+
+    private void prepare(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setFont(getFont().deriveFont(Font.PLAIN, getWidth() < 520 ? 13f : 15f));
+    }
+
+    /** Маска суши в прямоугольной проекции. Координаты Natural Earth в сотых долях градуса. */
+    private static final class Land {
+        static final BufferedImage MAP = read();
+        static BufferedImage read() {
+            BufferedImage map = new BufferedImage(2160, 1080, BufferedImage.TYPE_BYTE_BINARY);
+            Path2D path = new Path2D.Double(Path2D.WIND_EVEN_ODD);
+            InputStream data = Flight3D.class.getResourceAsStream("/ru/vka/upo/land110.txt");
+            if (data == null) return map;
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(data, "US-ASCII"))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.startsWith("#")) continue;
+                    String[] pairs = line.split(" ");
+                    for (int i = 0; i < pairs.length; i += 2) {
+                        double x = 1080 + Integer.parseInt(pairs[i]) * .06;
+                        double y = 540 - Integer.parseInt(pairs[i + 1]) * .06;
+                        if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                    }
+                    path.closePath();
+                }
+            } catch (IOException ex) {
+                return map;
+            }
+            Graphics2D g = map.createGraphics();
+            g.setColor(Color.WHITE);
+            g.fill(path);
+            g.dispose();
+            return map;
+        }
+    }
+
+    private void earth(Graphics2D g, int w, int h) {
+        Camera c = camera;
+        g.setPaint(new GradientPaint(0, 0, new Color(0x061022), 0, h, new Color(0x153b63)));
+        g.fillRect(0, 0, w, h);
+        Random stars = new Random(17);
+        for (int i = 0; i < w * h / 680; i++) {
+            g.setColor(new Color(205, 232, 255, 40 + stars.nextInt(155)));
+            int d = i % 23 == 0 ? 2 : 1;
+            g.fillOval(stars.nextInt(w), stars.nextInt(h), d, d);
+        }
+        double r = c.scale;
+        for (int i = 18; i > 0; i--) {
+            g.setColor(new Color(68, 177, 255, 2 + (18 - i) / 2));
+            g.fill(new Ellipse2D.Double(c.cx - r - i, c.cy - r - i, 2 * (r + i), 2 * (r + i)));
+        }
+        // Обратная проекция видимой полусферы. География служит только ориентиром.
+        double lat = toRadians(54), sl = sin(lat), cl = cos(lat);
+        int[] pixels = ((java.awt.image.DataBufferInt) background.getRaster().getDataBuffer()).getData();
+        for (int j = max(0, (int) (c.cy - r)); j < h; j++) {
+            double v = (c.cy - j) / r;
+            for (int i = 0; i < w; i++) {
+                double u = (i - c.cx) / r;
+                double q = 1 - u*u - v*v;
+                if (q < 0) continue;
+                double z = sqrt(q);
+                double east = c.right.x*u + c.up.x*v + c.eye.x*z;
+                double zenith = c.up.y*v + c.eye.y*z;
+                double south = c.right.z*u + c.up.z*v + c.eye.z*z;
+                double lon = 34 + toDegrees(atan2(east, cl*zenith + sl*south));
+                double phi = toDegrees(asin(max(-1, min(1, sl*zenith - cl*south))));
+                int x = (int) ((lon + 180)*6) % 2160, y = min(1079, (int) ((90-phi)*6));
+                boolean land = Land.MAP.getRaster().getSample(x,y,0) != 0;
+                double light = max(0, -.46*u + .56*v + .58*z);
+                double rim = pow(1-z, 6);
+                double grid = abs(IEEEremainder(lon,10)) < .085 || abs(IEEEremainder(phi,10)) < .085 ? 16 : 0;
+                int red = (int) (7 + (land ? 53 : 11)*light + 98*rim + grid);
+                int green = (int) (24 + (land ? 101 : 53)*light + 145*rim + grid);
+                int blue = (int) (49 + (land ? 84 : 96)*light + 166*rim + grid);
+                pixels[j*w+i] = min(255,red)<<16 | min(255,green)<<8 | min(255,blue);
+            }
+        }
+    }
+    private void orbit(Graphics2D g) {
+        Camera c = camera;
+        Trajectory.Orbital o = model.getOrbit();
+        Path2D arc = new Path2D.Double(), trace = new Path2D.Double();
+        boolean drawing = false;
+        for (int i = 0; i <= 160; i++) {
+            Vec p = position(o, model.getEntry() + model.duration() * i / 160);
+            if (i == 0) arc.moveTo(c.x(p),c.y(p)); else arc.lineTo(c.x(p),c.y(p));
+            Vec ground = p.unit();
+            if (c.visible(ground)) {
+                if (drawing) trace.lineTo(c.x(ground),c.y(ground));
+                else trace.moveTo(c.x(ground),c.y(ground));
+                drawing = true;
+            } else drawing = false;
+        }
+        Path2D sector = (Path2D) arc.clone();
+        sector.lineTo(c.x(STATION),c.y(STATION));
+        sector.closePath();
+        g.setColor(new Color(66, 205, 255, 48));
+        g.fill(sector);
+        // Вход и выход лежат на окружности предельного угла места.
+        Vec entry = position(o, model.getEntry());
+        double radius = hypot(entry.x, entry.z) * c.scale;
+        double dy = radius * sin(elevation);
+        Ellipse2D boundary = new Ellipse2D.Double(c.cx-radius, c.cy-entry.y*c.up.y*c.scale-dy,
+                2*radius, 2*dy);
+        g.setColor(new Color(65, 199, 232, 21));
+        g.fill(boundary);
+        g.setStroke(new BasicStroke(1f));
+        g.setColor(new Color(117, 237, 255, 105));
+        g.draw(boundary);
+        g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+                1, new float[]{4,5}, 0));
+        g.setColor(new Color(173, 227, 236, 173));
+        g.draw(trace);
+        g.setColor(CYAN);
+        for (int side = 0; side < 2; side++) {
+            Vec p = position(o, side == 0 ? model.getEntry() : model.getExit());
+            c.line(g, STATION, p);
+            double x = c.x(p), y = c.y(p);
+            g.fill(new Ellipse2D.Double(x-4,y-4,8,8));
+            if (x >= 0 && x <= getWidth() && y > 83 && y < getHeight()-28) {
+                String label = side == 0 ? "Вход" : "Выход";
+                int width = g.getFontMetrics().stringWidth(label);
+                int lx = (int) max(6, min(getWidth()-width-6, x - width*.5));
+                caption(g, label, lx, (int)y - 25, CYAN);
+            }
+        }
+        g.setStroke(new BasicStroke(5f));
+        g.setColor(new Color(0, 183, 255, 65));
+        g.draw(arc);
+        g.setStroke(new BasicStroke(1.8f));
+        g.setColor(CYAN);
+        g.draw(arc);
+    }
+
+    private void caption(Graphics2D g, String text, int x, int y, Color ink) {
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(new Color(4, 16, 35, 190));
+        g.fillRoundRect(x-4,y-fm.getAscent()-1,fm.stringWidth(text)+8,fm.getHeight()+2,6,6);
+        g.setColor(ink);
+        g.drawString(text,x,y);
+    }
+
+    private void overlay(Graphics2D g, int w, int h) {
+        g.setFont(g.getFont().deriveFont(Font.BOLD));
+        String clock = "t = " + SmoothingFrame.minutes(model.fromEntry(time));
+        String range = "R ист = " + SmoothingFrame.num(model.trueRangeAt(time)/1000) + " км";
+        caption(g, clock, 10, 19, Color.WHITE);
+        caption(g, range, w-g.getFontMetrics().stringWidth(range)-10, 19, GOLD);
+        g.setFont(g.getFont().deriveFont(Font.PLAIN));
+        if (shown > 0) {
+            String measured = "R изм = " + SmoothingFrame.num(model.measured(shown-1)/1000) + " км";
+            caption(g, measured, w-g.getFontMetrics().stringWidth(measured)-10, 42, Color.WHITE);
+        }
+        String info = "До трассы " + Math.round(model.getData().getTrackDistance()) + " км";
+        String zone = "Угол места ≥ " + (int) SmoothingModel.MIN_ELEVATION_DEG + "°";
+        caption(g, info, 10, h-10, Color.WHITE);
+        caption(g, zone, w-g.getFontMetrics().stringWidth(zone)-10, h-10, CYAN);
+        if (w > 445) {
+            String note = "Карта условная";
+            caption(g, note, (w-g.getFontMetrics().stringWidth(note))/2, h-10, Color.WHITE);
+        }
+    }
+
+    private FlightMesh stationMesh, spacecraftMesh;
+
+    private double antennaSize() {
+        return max(32, min(131, camera.scale * .098));
+    }
+
+    private void antenna(Graphics2D g, Vec sat) {
+        Camera c = camera;
+        double x = c.x(STATION), pivot = c.y(STATION);
+        double size = antennaSize();
+        // В файле DSN центр подвеса расположен на высоте 33,9 м.
+        // Совмещаем ось подвеса с расчётной точкой измерителя.
+        double y = pivot + size * 33.9 / 70 * c.up.y;
+        Vec direction = sat.plus(STATION.mul(-1)).unit();
+        double horizontal = hypot(direction.x, direction.z);
+        Vec forward = horizontal < 1e-10 ? new Vec(1,0,0)
+                : new Vec(direction.x/horizontal, 0, direction.z/horizontal);
+        Vec hinge = new Vec(-forward.z, 0, forward.x);
+        Vec across = forward.mul(direction.y).plus(STATION.mul(-horizontal));
+        Vec[] fixed = {new Vec(1,0,0), STATION, new Vec(0,0,1)};
+        Vec[] mount = {forward, STATION, hinge};
+        Vec[] mirror = {across, direction, hinge};
+        g.setColor(new Color(3, 15, 29, 130));
+        g.fill(new Ellipse2D.Double(x-size*.26, y-size*.06, size*.52, size*.14));
+        if (stationMesh == null) stationMesh = new FlightMesh("dsn");
+        stationMesh.draw(g, x, pivot, size, c.right, c.up, c.eye, fixed, mirror, mount, fixed);
+        int labelY = (int)(y + (elevation > 1.15 ? size*.5 : 0)) + 20;
+        if (labelY < getHeight() - 32 && (abs(c.x(sat) - x) > 130 || abs(c.y(sat) - labelY) > 23)) {
+            caption(g, "Измеритель", (int)x - g.getFontMetrics().stringWidth("Измеритель")/2,
+                    labelY, Color.WHITE);
+        }
+    }
+
+    private void satellite(Graphics2D g, Vec sat) {
+        Trajectory.Orbital o = model.getOrbit();
+        double b = o.minCentralAngle();
+        Vec radial = sat.unit();
+        Vec normal = new Vec(0, sin(b), cos(b));
+        double a = o.angularRate() * (time - o.closestApproachTime());
+        Vec tangent = new Vec(cos(a), -sin(a)*cos(b), sin(a)*sin(b));
+        double tilt = -1.11;
+        Vec localY = radial.mul(cos(tilt)).plus(normal.mul(sin(tilt)));
+        Vec localZ = normal.mul(cos(tilt)).plus(radial.mul(-sin(tilt)));
+        if (spacecraftMesh == null) spacecraftMesh = new FlightMesh("jason");
+        double size = max(64, min(228, camera.scale * .215));
+        // Вблизи зенита спутник и станция проецируются почти в одну точку.
+        double separation = hypot(camera.x(sat)-camera.x(STATION), camera.y(sat)-camera.y(STATION));
+        if (separation < antennaSize()) size *= .5 + .5*separation/antennaSize();
+        spacecraftMesh.draw(g, camera.x(sat), camera.y(sat), size, camera.right, camera.up, camera.eye,
+                new Vec[]{tangent, localY, localZ});
+    }
+}
