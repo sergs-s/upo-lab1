@@ -8,6 +8,7 @@ import java.io.*;
 import java.util.Random;
 import javax.swing.*;
 import ru.vka.upo.core.Trajectory;
+import ru.vka.upo.model.InputData;
 import static java.lang.Math.*;
 
 /** Локальная система координат: X вдоль трассы, Y к зениту, Z поперёк трассы.
@@ -20,6 +21,10 @@ final class Flight3D extends JPanel {
     private double yaw, elevation, zoom;
     private Point drag;
     private SmoothingModel model;
+    private Trajectory.Orbital orbit;
+    private InputData data;
+    private double start, end;
+    private boolean airborne;
     private double time;
     private int shown;
     private boolean flash;
@@ -47,6 +52,7 @@ final class Flight3D extends JPanel {
                 if (e.getClickCount() == 2) resetView();
             }
             @Override public void mouseWheelMoved(MouseWheelEvent e) {
+                e.consume();
                 zoom = max(.24, min(3, zoom * pow(1.13, -e.getPreciseWheelRotation())));
                 invalidateView();
             }
@@ -78,9 +84,25 @@ final class Flight3D extends JPanel {
     void updateScene(SmoothingModel m, double t, int count, boolean measuring) {
         if (model != m) background = null;
         model = m;
+        orbit = m.getOrbit();
+        data = m.getData();
+        start = m.getEntry();
+        end = m.getExit();
         time = t;
         shown = count;
         flash = measuring;
+        repaint();
+    }
+
+    /** Результаты показывают момент привязки, без таймера и новой реализации шума. */
+    void showResult(InputData input, Trajectory.Orbital trajectory, double anchorTime) {
+        if (orbit != trajectory) background = null;
+        orbit = trajectory;
+        data = input;
+        airborne = data.getMeasurer() == InputData.Measurer.AIRBORNE;
+        start = 0;
+        end = data.getInterval();
+        time = anchorTime;
         repaint();
     }
 
@@ -105,11 +127,18 @@ final class Flight3D extends JPanel {
         final Vec right = new Vec(cos(yaw), 0, -sin(yaw));
         final Vec up = new Vec(-sin(yaw) * sin(elevation), cos(elevation), -cos(yaw) * sin(elevation));
         final Vec eye = new Vec(sin(yaw) * cos(elevation), sin(elevation), cos(yaw) * cos(elevation));
-        final double scale = min(getWidth() * .84, (getHeight() - 55) * 2.05) * zoom;
+        final double radius = orbit.getOrbitRadius()/R;
+        final double limit = toRadians(SmoothingModel.MIN_ELEVATION_DEG);
+        final double gamma = acos(cos(limit)/radius) - limit;
+        // На низких орбитах зона меньше. Вписываем её в панель без искажения высоты.
+        final double fit = model == null ? min(1.95, .47 / (radius*sin(gamma))) : 1;
+        final double scale = min(getWidth() * .84, (getHeight() - (model == null ? 24 : 55)) * 2.05)
+                * zoom * fit;
         final double cx = getWidth() * .5;
         // При отдалении плавно переводим фокус со станции на центр Земли.
         final double focus = min(1, max(0, (zoom - .28) / .43));
-        final double cy = getHeight() * .51 + scale * up.y * 1.045 * focus;
+        final double center = model == null ? 1 + .30*(radius-1) : 1.045;
+        final double cy = getHeight() * .51 + scale * up.y * center * focus;
         double x(Vec v) { return cx + scale * right.dot(v); }
         double y(Vec v) { return cy - scale * up.dot(v); }
         boolean visible(Vec v) {
@@ -124,7 +153,7 @@ final class Flight3D extends JPanel {
     @Override protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         int w = getWidth(), h = getHeight();
-        if (model == null || w < 100 || h < 90) return;
+        if (orbit == null || w < 100 || h < 90) return;
         if (background == null || background.getWidth() != w || background.getHeight() != h) {
             camera = new Camera();
             background = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
@@ -137,7 +166,7 @@ final class Flight3D extends JPanel {
         Graphics2D g = (Graphics2D) graphics.create();
         prepare(g);
         g.drawImage(background, 0, 0, null);
-        Vec sat = position(model.getOrbit(), time);
+        Vec sat = position(orbit, time);
         Vec foot = sat.unit();
         if (camera.visible(foot)) {
             g.setColor(new Color(180, 229, 255, 175));
@@ -150,11 +179,19 @@ final class Flight3D extends JPanel {
         camera.line(g, STATION, sat);
         g.setColor(GOLD);
         for (int i = 0; i < shown; i++) {
-            Vec p = position(model.getOrbit(), model.time(i));
+            Vec p = position(orbit, model.time(i));
             g.fill(new Ellipse2D.Double(camera.x(p) - 2, camera.y(p) - 2, 4, 4));
         }
-        antenna(g, sat);
-        satellite(g, sat);
+        if (airborne) {
+            double x = camera.x(STATION), y = camera.y(STATION);
+            g.setColor(GOLD);
+            g.fill(new Ellipse2D.Double(x-4, y-4, 8, 8));
+            g.draw(new Ellipse2D.Double(x-9, y-9, 18, 18));
+            caption(g, "Объект", (int)x-25, (int)y+24, Color.WHITE);
+        } else {
+            antenna(g, sat);
+        }
+        if (camera.visible(sat)) satellite(g, sat);
         overlay(g, w, h);
         g.dispose();
     }
@@ -302,11 +339,11 @@ final class Flight3D extends JPanel {
 
     private void orbit(Graphics2D g) {
         Camera c = camera;
-        Trajectory.Orbital o = model.getOrbit();
+        Trajectory.Orbital o = orbit;
         Path2D arc = new Path2D.Double(), trace = new Path2D.Double();
         boolean drawing = false;
         for (int i = 0; i <= 160; i++) {
-            Vec p = position(o, model.getEntry() + model.duration() * i / 160);
+            Vec p = position(o, start + (end - start) * i / 160);
             if (i == 0) arc.moveTo(c.x(p),c.y(p)); else arc.lineTo(c.x(p),c.y(p));
             Vec ground = p.unit();
             if (c.visible(ground)) {
@@ -315,18 +352,37 @@ final class Flight3D extends JPanel {
                 drawing = true;
             } else drawing = false;
         }
-        visibilityCap(g, o.getOrbitRadius()/R, position(o, model.getEntry()));
+        double radius = o.getOrbitRadius()/R;
+        if (model != null) {
+            visibilityCap(g, radius, position(o, start));
+        } else {
+            // Справочная граница видимости не определяет интервал расчёта.
+            double gamma = c.gamma;
+            visibilityCap(g, radius, new Vec(radius*sin(gamma), radius*cos(gamma), 0));
+            double beta = o.minCentralAngle();
+            if (beta < gamma) {
+                double dt = acos(cos(gamma)/cos(beta)) / o.angularRate();
+                Path2D pass = new Path2D.Double();
+                for (int k = 0; k <= 100; k++) {
+                    Vec p = position(o, o.closestApproachTime() + dt*(k/50.0 - 1));
+                    if (k == 0) pass.moveTo(c.x(p), c.y(p)); else pass.lineTo(c.x(p), c.y(p));
+                }
+                g.setColor(new Color(117,237,255,130));
+                g.setStroke(new BasicStroke(1.4f));
+                g.draw(pass);
+            }
+        }
         g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
                 1, new float[]{4,5}, 0));
         g.setColor(new Color(173, 227, 236, 173));
         g.draw(trace);
         g.setColor(CYAN);
         for (int side = 0; side < 2; side++) {
-            Vec p = position(o, side == 0 ? model.getEntry() : model.getExit());
-            c.line(g, STATION, p);
+            Vec p = position(o, side == 0 ? start : end);
+            if (model != null) c.line(g, STATION, p);
             double x = c.x(p), y = c.y(p);
             g.fill(new Ellipse2D.Double(x-4,y-4,8,8));
-            if (x >= 0 && x <= getWidth() && y > 83 && y < getHeight()-28) {
+            if (model != null && x >= 0 && x <= getWidth() && y > 83 && y < getHeight()-28) {
                 String label = side == 0 ? "Вход" : "Выход";
                 int width = g.getFontMetrics().stringWidth(label);
                 int lx = (int) max(6, min(getWidth()-width-6, x - width*.5));
@@ -351,8 +407,10 @@ final class Flight3D extends JPanel {
 
     private void overlay(Graphics2D g, int w, int h) {
         g.setFont(g.getFont().deriveFont(Font.BOLD));
-        String clock = "t = " + SmoothingFrame.minutes(model.fromEntry(time));
-        String range = "R ист = " + SmoothingFrame.num(model.trueRangeAt(time)/1000) + " км";
+        String clock = "t = " + (model == null
+                ? String.format(java.util.Locale.ROOT, "%.3f с", time)
+                : SmoothingFrame.minutes(model.fromEntry(time)));
+        String range = "R ист = " + SmoothingFrame.num(orbit.range(time)/1000) + " км";
         caption(g, clock, 10, 19, Color.WHITE);
         caption(g, range, w-g.getFontMetrics().stringWidth(range)-10, 19, GOLD);
         g.setFont(g.getFont().deriveFont(Font.PLAIN));
@@ -360,8 +418,8 @@ final class Flight3D extends JPanel {
             String measured = "R изм = " + SmoothingFrame.num(model.measured(shown-1)/1000) + " км";
             caption(g, measured, w-g.getFontMetrics().stringWidth(measured)-10, 42, Color.WHITE);
         }
-        String info = "До трассы " + Math.round(model.getData().getTrackDistance()) + " км";
-        String zone = "Угол места ≥ " + (int) SmoothingModel.MIN_ELEVATION_DEG + "°";
+        String info = "До трассы " + Math.round(data.getTrackDistance()) + " км";
+        String zone = model == null ? "H = " + Math.round(data.getOrbitHeight()) + " км" : "Угол места ≥ " + (int) SmoothingModel.MIN_ELEVATION_DEG + "°";
         caption(g, info, 10, h-10, Color.WHITE);
         caption(g, zone, w-g.getFontMetrics().stringWidth(zone)-10, h-10, CYAN);
     }
@@ -369,7 +427,7 @@ final class Flight3D extends JPanel {
     private FlightMesh stationMesh, spacecraftMesh;
 
     private double antennaSize() {
-        return max(32, min(131, camera.scale * .098));
+        return max(20, min(131, camera.scale * min(.098, .78*(camera.radius-1))));
     }
 
     private void antenna(Graphics2D g, Vec sat) {
@@ -400,7 +458,7 @@ final class Flight3D extends JPanel {
     }
 
     private void satellite(Graphics2D g, Vec sat) {
-        Trajectory.Orbital o = model.getOrbit();
+        Trajectory.Orbital o = orbit;
         double b = o.minCentralAngle();
         Vec radial = sat.unit();
         Vec normal = new Vec(0, sin(b), cos(b));
@@ -410,7 +468,7 @@ final class Flight3D extends JPanel {
         Vec localY = radial.mul(cos(tilt)).plus(normal.mul(sin(tilt)));
         Vec localZ = normal.mul(cos(tilt)).plus(radial.mul(-sin(tilt)));
         if (spacecraftMesh == null) spacecraftMesh = new FlightMesh("jason");
-        double size = max(64, min(228, camera.scale * .215)) / 1.5;
+        double size = max(54, min(228, camera.scale * min(.215, 2.2*(camera.radius-1)))) / 1.5;
         // Вблизи зенита спутник и станция проецируются почти в одну точку.
         double separation = hypot(camera.x(sat)-camera.x(STATION), camera.y(sat)-camera.y(STATION));
         if (separation < antennaSize()) size *= .5 + .5*separation/antennaSize();

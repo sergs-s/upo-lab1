@@ -30,7 +30,7 @@ final class ZoomCheck {
         if (!dir.isEmpty() && name != null) ImageIO.write(image, "png", new File(dir, name + ".png"));
     }
 
-    private static void wheel(ZoomPanel p, int x, int y, double n, boolean used) {
+    private static void wheel(Component p, int x, int y, double n, boolean used) {
         MouseWheelEvent e = new MouseWheelEvent(p, MouseWheelEvent.MOUSE_WHEEL,
                 System.currentTimeMillis(), 0, x, y, x, y, 0, false,
                 MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, (int) n, n);
@@ -167,6 +167,24 @@ final class ZoomCheck {
                     && Math.abs(flight.getWidth() - fit.getWidth()) <= 1);
             check(((JButton) field(results, "btnModeParams")).getX()
                     < ((JButton) field(results, "btnErrors")).getX());
+            JToggleButton flat = (JToggleButton) field(results, "flat");
+            JToggleButton spatial = (JToggleButton) field(results, "spatial");
+            JToggleButton expand = (JToggleButton) field(results, "expand");
+            Flight3D scene = (Flight3D) field(results, "space");
+            check(flat.isSelected() && flight.isShowing());
+            Dimension area = flight.getSize();
+            spatial.doClick(0);
+            f.validate();
+            shot(f, "flight3D" + w);
+            check(scene.isShowing() && scene.getSize().equals(area));
+            expand.doClick(0);
+            f.validate();
+            check(scene.getWidth() > area.width && scene.getHeight() > area.height);
+            shot(f, "flightLarge" + w);
+            flat.doClick(0);
+            f.validate();
+            check(!expand.isSelected() && flight.isShowing() && flight.getSize().equals(area));
+            check(data == field(results, "lastRealization") && before.equals(tableText(table)));
             exercise(fit);
             check(errors.horizontal.span == 1);
             exercise(errors);
@@ -177,8 +195,16 @@ final class ZoomCheck {
         }
         wheel(errors, errors.plot.x + 20, errors.plot.y + 20, -1, true);
         double[] fitView = view(fit), errorView = view(errors);
+        ((JToggleButton) field(results, "spatial")).doClick(0);
+        Flight3D flight3D = (Flight3D) field(results, "space");
+        wheel(flight3D, 120, 70, -2, true);
+        double zoom = (Double) field(flight3D, "zoom");
+        check(zoom > 1);
         for (int row : new int[]{1, 4, 0}) {
+
             table.setRowSelectionInterval(row, row);
+            check((Double) field(flight3D, "time") == ((ru.vka.upo.core.ErrorRow) field(results, "lastRow")).getTime());
+            check((Double) field(flight3D, "zoom") == zoom);
             shot(fit, null);
             shot(errors, null);
             check(((JLabel) field(results, "errorDetails")).getText().contains("Строка " + (row + 1) + " "));

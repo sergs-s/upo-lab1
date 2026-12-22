@@ -7,6 +7,10 @@ import java.awt.GridLayout;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JTable;
+import javax.swing.JPanel;
+import javax.swing.JButton;
+import javax.swing.JToggleButton;
+import javax.swing.ButtonGroup;
 import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
@@ -48,6 +52,12 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
     private final MainFrame owner;
     private final GeometryView geometry = new GeometryView();
+    private final Flight3D space = new Flight3D();
+    private final JToggleButton flat = new JToggleButton("2D", true);
+    private final JToggleButton spatial = new JToggleButton("3D");
+    private final JToggleButton expand = new JToggleButton("Развернуть");
+    private final JPanel pictures = new JPanel(new GridLayout(1, 2, 6, 0));
+    private final JPanel top = new JPanel(new BorderLayout(0, 4));
     private final FitView fit = new FitView();
     private final ErrorView errors = new ErrorView();
     private final Model model = new Model();
@@ -87,7 +97,6 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         removeAll();
         setLayout(new BorderLayout(0, 4));
         setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
-        javax.swing.JPanel top = new javax.swing.JPanel(new BorderLayout(0, 4));
         javax.swing.JPanel mode = ScreenLayout.parameters();
         mode.add(lblMode, BorderLayout.CENTER);
         top.add(mode, BorderLayout.NORTH);
@@ -153,7 +162,6 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         }
         lblWrite.setText(writeHint(InputData.Measured.RANGE));
 
-        javax.swing.JPanel pictures = new javax.swing.JPanel(new GridLayout(1, 2, 6, 0));
         btnPictureSpeed.setFocusable(false);
         btnPictureSpeed.setToolTipText("Показать на рисунках дальность или радиальную скорость");
         btnPictureSpeed.addActionListener(new java.awt.event.ActionListener() {
@@ -174,13 +182,77 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             if (!isShowing() && errorDialog != null) errorDialog.setVisible(false);
         });
         pnlPictures.add(pictures, BorderLayout.CENTER);
-        pictures.add(ScreenLayout.figure(geometry, geometryHeading));
         javax.swing.JLabel fitHeading = new javax.swing.JLabel("Измерения и аппроксимирующий полином");
         fitHeading.setToolTipText("Аппроксимирующая кривая проведена методом наименьших квадратов.");
-        pictures.add(ScreenLayout.figure(fit, fitHeading));
+        JPanel graph = ScreenLayout.figure(fit, fitHeading);
+        pictures.add(flightPanel(graph, fitHeading));
+        pictures.add(graph);
 
         lblMode.setFont(lblMode.getFont().deriveFont(Font.BOLD));
         lblWrite.setFont(lblWrite.getFont().deriveFont(Font.PLAIN, 15f));
+    }
+
+    private void updateFlightTitle() {
+        boolean onboard = data != null && data.getMeasurer() == InputData.Measurer.AIRBORNE;
+        String title = onboard ? AIRBORNE_TITLE : GROUND_TITLE;
+        geometryHeading.setText(spatial.isSelected() && !expand.isSelected() ? "Пролёт" : title);
+        geometryHeading.setToolTipText(title);
+    }
+
+    private JPanel flightPanel(JPanel graph, javax.swing.JLabel fitHeading) {
+        ButtonGroup views = new ButtonGroup();
+        views.add(flat);
+        views.add(spatial);
+        JButton overhead = new JButton("Сверху");
+        JButton reset = new JButton("Сброс вида");
+        flat.setToolTipText("Плоская схема пролёта");
+        spatial.setToolTipText("<html>Пролёт в момент привязки выбранной строки."
+                + "<br>Яркая дуга — интервал измерений, сетка — зона при угле места от 7°."
+                + "<br>Модели Jason-1 и антенны DSN — NASA. Карта — Natural Earth.</html>");
+        overhead.setToolTipText("Посмотреть на трассу сверху");
+        reset.setToolTipText("Вернуть исходный ракурс и масштаб");
+        expand.setToolTipText("Развернуть или свернуть сцену. Esc возвращает общий вид");
+        overhead.addActionListener(e -> space.overhead());
+        reset.addActionListener(e -> space.resetView());
+        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 3, 0));
+        for (javax.swing.AbstractButton b : new javax.swing.AbstractButton[]{
+                flat, spatial, overhead, reset, expand}) {
+            b.setFont(b.getFont().deriveFont(Font.PLAIN, 14f));
+            b.setMargin(new java.awt.Insets(0, 3, 0, 3));
+            if (b != flat && b != spatial) {
+                ScreenLayout.fitCaption(b);
+                b.setVisible(false);
+            }
+            actions.add(b);
+        }
+        JPanel panel = ScreenLayout.figure(geometry, geometryHeading, actions);
+        fitHeading.setPreferredSize(new java.awt.Dimension(fitHeading.getPreferredSize().width,
+                Math.max(fitHeading.getPreferredSize().height, actions.getPreferredSize().height)));
+        spatial.addItemListener(e -> {
+            boolean active = spatial.isSelected();
+            if (!active) expand.setSelected(false);
+            overhead.setVisible(active);
+            reset.setVisible(active);
+            expand.setVisible(active);
+            updateFlightTitle();
+            panel.remove(active ? geometry : space);
+            panel.add(active ? space : geometry, BorderLayout.CENTER);
+            panel.revalidate();
+            panel.repaint();
+        });
+        expand.addItemListener(e -> {
+            boolean large = expand.isSelected();
+            expand.setText(large ? "Свернуть" : "Развернуть");
+            top.setVisible(!large);
+            updateFlightTitle();
+            if (large) pictures.remove(graph);
+            else pictures.add(graph);
+            revalidate();
+            repaint();
+        });
+        panel.registerKeyboardAction(e -> expand.setSelected(false),
+                javax.swing.KeyStroke.getKeyStroke("ESCAPE"), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        return panel;
     }
 
     /**
@@ -264,10 +336,13 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     }
 
     public void onShown() {
+        flat.setSelected(true);
         reload(owner.getInputData(), "Выберите строку таблицы, чтобы увидеть эту выборку на графике");
     }
 
     private void reload(InputData next, String status) {
+        expand.setSelected(false);
+        space.resetView();
         fit.resetZoom();
         errors.resetZoom();
         int selected = table.getSelectedRow();
@@ -350,10 +425,10 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             revalidate();
         }
         boolean speed = showsSpeed();
-        geometryHeading.setText(data.getMeasurer() == InputData.Measurer.AIRBORNE
-                ? AIRBORNE_TITLE : GROUND_TITLE);
+        updateFlightTitle();
         pnlPictures.repaint();
         geometry.show(data, trajectory, lastRow.getTime());
+        space.showResult(data, (Trajectory.Orbital) trajectory, lastRow.getTime());
         fit.show(lastRealization, speed);
         ErrorProfile profile = new ErrorProfile(data, trajectory, lastRow.getWindowStart());
         if (speed && Double.isNaN(profile.speedRandom(profile.getAnchorTime()))) {
