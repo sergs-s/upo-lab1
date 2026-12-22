@@ -64,6 +64,16 @@ public final class IntervalScenario {
         System.exit(failure == null ? 0 : 1);
     }
 
+    private static List<java.awt.Rectangle> notebookBounds(NotebookPanel notebook) throws Exception {
+        SwingUtilities.getWindowAncestor(notebook).validate();
+        List<java.awt.Rectangle> bounds = new java.util.ArrayList<>();
+        for (String id : new String[]{"scrTable", "pnlChart", "btnPlot", "btnScale", "scrConclusion"}) {
+            Component c = (Component) field(notebook, id);
+            bounds.add(SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), notebook));
+        }
+        return bounds;
+    }
+
     private static void check(boolean ok, String what) {
         checks++;
         if (!ok) {
@@ -150,7 +160,9 @@ public final class IntervalScenario {
         JSpinner source = (JSpinner) field(notebook, "spnSourceRow");
         check(source.getValue().equals(3) && ((SpinnerNumberModel) source.getModel()).getMaximum().equals(3),
                 "Общий предел для разных опытов");
+        List<java.awt.Rectangle> beforePlot = notebookBounds(notebook);
         click(notebook, "btnPlot");
+        check(beforePlot.equals(notebookBounds(notebook)), "Построение графика не сдвигает элементы тетради");
         check(label(notebook, "lblCheck").contains("График построен"), "Сверка тетради");
         JTable cells = (JTable) field(notebook, "table");
         for (int i = 0; i < cells.getRowCount(); i++) {

@@ -119,13 +119,13 @@ public class NotebookPanel extends javax.swing.JPanel {
         tools.add(btnTask);
         tools.add(btnHelp);
         tools.add(btnReport);
+        // Пробел вместо сообщения сохраняет высоту строки и положение графика.
         lblCheck.setMinimumSize(new Dimension(0, 0));
         lblCheck.addPropertyChangeListener("text", e -> {
-            lblCheck.setToolTipText(lblCheck.getText());
-            lblCheck.setVisible(!lblCheck.getText().trim().isEmpty());
+            String message = lblCheck.getText().trim();
+            lblCheck.setToolTipText(message.isEmpty() ? null : message);
         });
         JPanel footer = new JPanel(new BorderLayout());
-        lblCheck.setVisible(!lblCheck.getText().trim().isEmpty());
         footer.add(lblCheck, BorderLayout.NORTH);
         footer.add(tools, BorderLayout.SOUTH);
         JPanel notes = new JPanel(new BorderLayout(0, 4));
