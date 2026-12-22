@@ -132,12 +132,14 @@ final class Flight3D extends JPanel {
         final double gamma = acos(cos(limit)/radius) - limit;
         // На низких орбитах зона меньше. Вписываем её в панель без искажения высоты.
         final double fit = model == null ? min(1.95, .47 / (radius*sin(gamma))) : 1;
-        final double scale = min(getWidth() * .84, (getHeight() - (model == null ? 24 : 55)) * 2.05)
-                * zoom * fit;
+        final double center = model == null ? 1 + .30*(radius-1) : 1.045;
+        final double overview = min(getWidth() * .84, (getHeight() - (model == null ? 24 : 55)) * 2.05) * fit;
+        // В виде сверху обе окружности должны помещаться по высоте до приближения.
+        final double verticalSpan = radius*sin(gamma)*eye.y + abs(radius*cos(gamma)-center)*up.y;
+        final double scale = zoom * min(overview, .46*getHeight()/verticalSpan);
         final double cx = getWidth() * .5;
         // При отдалении плавно переводим фокус со станции на центр Земли.
         final double focus = min(1, max(0, (zoom - .28) / .43));
-        final double center = model == null ? 1 + .30*(radius-1) : 1.045;
         final double cy = getHeight() * .51 + scale * up.y * center * focus;
         double x(Vec v) { return cx + scale * right.dot(v); }
         double y(Vec v) { return cy - scale * up.dot(v); }
@@ -174,9 +176,19 @@ final class Flight3D extends JPanel {
             camera.line(g, sat, foot);
             g.fill(new Ellipse2D.Double(camera.x(foot)-3, camera.y(foot)-3, 6, 6));
         }
-        g.setStroke(new BasicStroke(flash ? 3f : 1.7f));
-        g.setColor(flash ? new Color(0xff705e) : GOLD);
-        camera.line(g, STATION, sat);
+        // Как в 2D, луч остаётся на последнем измерении каждого участка.
+        g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                10f, new float[]{6f, 4f}, 0f));
+        g.setColor(new Color(255, 248, 218, 225));
+        for (int n = SmoothingModel.SEGMENT; n <= shown; n += SmoothingModel.SEGMENT) {
+            camera.line(g, STATION, position(orbit, model.time(n - 1)));
+        }
+        // После последней вспышки не перекрываем штриховую границу сплошным лучом.
+        if (flash || shown < SmoothingModel.COUNT) {
+            g.setStroke(new BasicStroke(flash ? 3f : 1.7f));
+            g.setColor(flash ? new Color(0xff705e) : GOLD);
+            camera.line(g, STATION, sat);
+        }
         g.setColor(GOLD);
         for (int i = 0; i < shown; i++) {
             Vec p = position(orbit, model.time(i));
@@ -335,6 +347,18 @@ final class Flight3D extends JPanel {
         g.setColor(new Color(145, 236, 255, 200));
         g.setStroke(new BasicStroke(1.5f));
         g.draw(new Arc2D.Double(c.cx-rx, y-ry, 2*rx, 2*ry, 180, 180, Arc2D.OPEN));
+
+        // Радиальная проекция на единичную Землю сохраняет центральный угол.
+        // На дальней половине окружности рисуем только часть над горизонтом.
+        double groundY = c.cy - entry.y/radius*c.up.y*c.scale;
+        double horizon = toDegrees(asin(min(1, entry.y*c.eye.y / (rim*c.up.y))));
+        rx /= radius;
+        ry /= radius;
+        g.setColor(new Color(0x98ffae));
+        g.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+                1f, new float[]{6f, 5f}, 0f));
+        g.draw(new Arc2D.Double(c.cx-rx, groundY-ry, 2*rx, 2*ry,
+                180-horizon, 180+2*horizon, Arc2D.OPEN));
     }
 
     private void orbit(Graphics2D g) {
