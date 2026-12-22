@@ -9,17 +9,22 @@ final class ScreenLayout {
     private ScreenLayout() {}
 
     static void fonts() {
-        Font buttons = new Font("Segoe UI", Font.PLAIN, 17);
-        if (!buttons.getFamily().equalsIgnoreCase("Segoe UI")) {
-            buttons = new Font(Font.SANS_SERIF, Font.PLAIN, 17);
+        Font buttons = new Font("Arial", Font.BOLD, 16);
+        if (!buttons.getFamily().equalsIgnoreCase("Arial")) {
+            buttons = new Font(Font.SANS_SERIF, Font.BOLD, 16);
         }
+        Font numbers = new Font("Consolas", Font.PLAIN, 16);
+        if (!numbers.getFamily().equalsIgnoreCase("Consolas")) {
+            numbers = new Font(Font.MONOSPACED, Font.PLAIN, 16);
+        }
+        UIManager.put("Table.font", new FontUIResource(numbers));
         UIManager.put("Button.font", new FontUIResource(buttons));
         UIManager.put("ToggleButton.font", new FontUIResource(buttons));
         for (Object key : UIManager.getLookAndFeelDefaults().keySet().toArray()) {
             if (!key.toString().endsWith(".font")) continue;
             Font font = UIManager.getFont(key);
-            if (font != null && font.getSize() < 17) {
-                UIManager.put(key, new FontUIResource(font.deriveFont(17f)));
+            if (font != null && font.getSize() < 16) {
+                UIManager.put(key, new FontUIResource(font.deriveFont(16f)));
             }
         }
     }
@@ -51,7 +56,7 @@ final class ScreenLayout {
     static JPanel page(JPanel body, JButton back, JButton forward) {
         JPanel page = new JPanel(new BorderLayout());
         JPanel bar = new JPanel(new BorderLayout());
-        bar.setBorder(BorderFactory.createEmptyBorder(1, 10, 4, 10));
+        bar.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
         if (back != null) arrow(bar, back, false);
         if (forward != null) arrow(bar, forward, true);
         page.add(bar, BorderLayout.NORTH);
@@ -125,7 +130,7 @@ final class ScreenLayout {
             return getParent() != null && getParent().getWidth() >= getMinimumSize().width;
         }
         public boolean getScrollableTracksViewportHeight() {
-            return getParent() != null && getParent().getHeight() >= Math.max(490, getMinimumSize().height);
+            return getParent() != null && getParent().getHeight() >= getMinimumSize().height;
         }
         public int getScrollableUnitIncrement(Rectangle r, int axis, int direction) { return 28; }
         public int getScrollableBlockIncrement(Rectangle r, int axis, int direction) {

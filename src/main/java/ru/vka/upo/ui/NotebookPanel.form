@@ -65,45 +65,35 @@
     <DimensionLayout dim="1">
       <Group type="103" groupAlignment="0" attributes="0">
         <Group type="102" attributes="0">
-          <EmptySpace max="-2" attributes="0"/>
           <Group type="103" groupAlignment="3" attributes="0">
             <Component id="lblItem" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="cmbItem" alignment="3" min="-2" max="-2" attributes="0"/>
           </Group>
-          <EmptySpace max="-2" attributes="0"/>
           <Component id="lblFixed" min="-2" max="-2" attributes="0"/>
-          <EmptySpace max="-2" attributes="0"/>
           <Group type="103" groupAlignment="3" attributes="0">
             <Component id="lblSource" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="spnSourceRow" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="lblDegree" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="spnDegree" alignment="3" min="-2" max="-2" attributes="0"/>
           </Group>
-          <EmptySpace max="-2" attributes="0"/>
           <Group type="103" groupAlignment="0" attributes="0">
             <Group type="102" alignment="0" attributes="0">
-              <Component id="scrTable" min="250" max="32767" attributes="0"/>
-              <EmptySpace max="-2" attributes="0"/>
+              <Component id="scrTable" min="173" max="32767" attributes="0"/>
               <Component id="pnlTableButtons" min="-2" max="-2" attributes="0"/>
             </Group>
             <Group type="102" alignment="0" attributes="0">
-              <Component id="pnlChart" min="250" max="32767" attributes="0"/>
-              <EmptySpace max="-2" attributes="0"/>
+              <Component id="pnlChart" min="173" max="32767" attributes="0"/>
               <Component id="pnlChartButtons" min="-2" max="-2" attributes="0"/>
             </Group>
           </Group>
-          <EmptySpace max="-2" attributes="0"/>
-          <Component id="scrConclusion" min="-2" pref="80" max="-2" attributes="0"/>
-          <EmptySpace max="-2" attributes="0"/>
+          <Component id="scrConclusion" min="-2" pref="60" max="-2" attributes="0"/>
           <Component id="lblCheck" min="-2" max="-2" attributes="0"/>
-          <EmptySpace max="-2" attributes="0"/>
           <Group type="103" groupAlignment="3" attributes="0">
             <Component id="btnBack" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="btnTask" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="btnHelp" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="btnReport" alignment="3" min="-2" max="-2" attributes="0"/>
           </Group>
-          <EmptySpace max="-2" attributes="0"/>
         </Group>
       </Group>
     </DimensionLayout>

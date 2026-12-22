@@ -131,6 +131,11 @@ final class ZoomCheck {
         FitView fit = (FitView) field(results, "fit");
         ErrorView errors = (ErrorView) field(results, "errors");
         Realization data = (Realization) field(results, "lastRealization");
+        check(!errors.isShowing());
+        ((JButton) field(results, "btnErrors")).doClick(0);
+        JDialog dialog = (JDialog) field(results, "errorDialog");
+        check(dialog.isShowing() && SwingUtilities.getWindowAncestor(errors) == dialog);
+        shot(dialog, "errors");
         double[] noise = data.getMeasured().clone();
         String before = tableText(table);
         for (int w : new int[] {1000, 1920}) {
@@ -144,20 +149,20 @@ final class ZoomCheck {
             ((Container) results).doLayout();
             viewport.doLayout();
             f.validate();
-            viewport.setViewPosition(new Point(0, w == 1000 ? 100 : 0));
+            viewport.setViewPosition(new Point(0, 0));
             shot(f, null);
             f.validate();
             shot(f, "results" + w);
             if (w == 1000) {
                 int old = viewport.getViewPosition().y;
                 wheel(fit, 140, 2, 1, false);
-                check(viewport.getViewPosition().y > old);
+                check(viewport.getViewSize().height <= viewport.getHeight() || viewport.getViewPosition().y > old);
                 viewport.setViewPosition(new Point(0, old));
             }
             exercise(fit);
             check(errors.horizontal.span == 1);
             exercise(errors);
-            viewport.setViewPosition(new Point(0, w == 1000 ? 100 : 0));
+            viewport.setViewPosition(new Point(0, 0));
             shot(f, "zoom" + w);
             check(data == field(results, "lastRealization") && Arrays.equals(noise, data.getMeasured()));
             check(before.equals(tableText(table)));
@@ -168,10 +173,12 @@ final class ZoomCheck {
             table.setRowSelectionInterval(row, row);
             shot(fit, null);
             shot(errors, null);
+            check(((JLabel) field(results, "errorDetails")).getText().contains("Строка " + (row + 1) + " "));
             check(Arrays.equals(fitView, view(fit)) && Arrays.equals(errorView, view(errors)));
             check(Math.abs(((Realization) field(results, "lastRealization")).getWindowStart() - row * 43.8) < 1e-6);
         }
         f.showCard(MainFrame.CARD_INPUT);
+        check(!dialog.isShowing());
         Object input = field(f, "inputPanel");
         JSpinner degree = (JSpinner) field(input, "spnDegree");
         degree.setValue(2);
@@ -179,6 +186,7 @@ final class ZoomCheck {
         check(fit.horizontal.span == 1 && errors.vertical.span == 1);
         fit.show((Realization) field(results, "lastRealization"), true);
         exercise(fit);
+        ((JButton) field(results, "btnErrors")).doClick(0);
         errors.show((ru.vka.upo.core.ErrorProfile) field(errors, "profile"), true);
         exercise(errors);
         fit.show(null);

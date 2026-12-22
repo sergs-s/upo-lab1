@@ -22,11 +22,11 @@
                   <Group type="102" alignment="0" attributes="0">
                       <Component id="lblVariant" min="-2" max="-2" attributes="0"/>
                       <EmptySpace max="-2" attributes="0"/>
-                      <Component id="cmbVariant" min="-2" max="-2" attributes="0"/>
+                      <Component id="cmbVariant" min="205" max="-2" attributes="0"/>
                       <EmptySpace max="-2" attributes="0"/>
                       <Component id="lblMode" min="-2" max="-2" attributes="0"/>
                       <EmptySpace max="-2" attributes="0"/>
-                      <Component id="cmbMode" min="-2" max="-2" attributes="0"/>
+                      <Component id="cmbMode" min="205" max="-2" attributes="0"/>
                   </Group>
                   <Group type="102" alignment="0" attributes="0">
                       <Component id="lblAnchorC" min="-2" max="-2" attributes="0"/>

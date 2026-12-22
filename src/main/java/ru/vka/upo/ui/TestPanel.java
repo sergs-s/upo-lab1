@@ -40,13 +40,13 @@ public class TestPanel extends javax.swing.JPanel {
     }
 
     private void customize() {
-        Font serif = new Font(Font.SERIF, Font.PLAIN, 19);
+        Font serif = new Font(Font.SERIF, Font.PLAIN, 15);
         txtQuestion.setFont(serif.deriveFont(Font.BOLD));
         txtQuestion.setOpaque(false);
         scrQuestion.setOpaque(false);
         scrQuestion.getViewport().setOpaque(false);
         scrQuestion.setBorder(null);
-        lblProgress.setFont(lblProgress.getFont().deriveFont(Font.PLAIN, 17f));
+        lblProgress.setFont(lblProgress.getFont().deriveFont(Font.PLAIN, 15f));
 
         // Переключатели вариантов ответа создаются во время работы программы.
         // В конструкторе форм панель остаётся пустым контейнером со свободной
@@ -81,7 +81,7 @@ public class TestPanel extends javax.swing.JPanel {
         for (int i = 0; i < options.size(); i++) {
             JRadioButton rb = new JRadioButton("<html><body style='width:620px'>"
                     + (i + 1) + ". " + escape(options.get(i)) + "</body></html>");
-            rb.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
+            rb.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
             rb.setVerticalTextPosition(javax.swing.SwingConstants.TOP);
             rb.setAlignmentX(LEFT_ALIGNMENT);
             group.add(rb);

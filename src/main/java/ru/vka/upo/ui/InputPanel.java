@@ -140,7 +140,7 @@ public class InputPanel extends javax.swing.JPanel {
         scrMessages.setBorder(BorderFactory.createTitledBorder(
                 "Проверка исходных данных"));
 
-        txtMessages.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
+        txtMessages.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
         txtMessages.setOpaque(false);
 
         cmbMeasurer.setModel(new DefaultComboBoxModel<Object>(InputData.Measurer.values()));
@@ -476,13 +476,13 @@ public class InputPanel extends javax.swing.JPanel {
                     .addComponent(lblSigmaVelocity))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(pnlModelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(cmbMeasurer, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(cmbMeasured, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtInterval, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtOrbitHeight, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtTrackDistance, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtSigmaRange, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtSigmaVelocity, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(cmbMeasurer, 178, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(cmbMeasured, 178, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtInterval, 178, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtOrbitHeight, 178, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtTrackDistance, 178, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtSigmaRange, 178, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtSigmaVelocity, 178, 325, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(pnlModelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(lblIntervalUnit)

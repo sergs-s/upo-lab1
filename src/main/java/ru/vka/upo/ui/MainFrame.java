@@ -54,9 +54,9 @@ public class MainFrame extends javax.swing.JFrame {
         // значок программы – эмблема кафедры; диалоги получают его от своего
         // окна-владельца сами, поэтому отдельно каждому его ставить не нужно
         Emblem.applyTo(this);
-        lblTitle.setFont(lblTitle.getFont().deriveFont(Font.BOLD, 23f));
+        lblTitle.setFont(lblTitle.getFont().deriveFont(Font.BOLD, 18f));
         ScreenLayout.exitButton(btnExit);
-        lblStatus.setFont(lblStatus.getFont().deriveFont(Font.PLAIN, 17f));
+        lblStatus.setFont(lblStatus.getFont().deriveFont(Font.PLAIN, 15f));
 
         // раскладку карт задаём здесь: в конструкторе форм панель остаётся пустым
         // контейнером, а экраны добавляются программой

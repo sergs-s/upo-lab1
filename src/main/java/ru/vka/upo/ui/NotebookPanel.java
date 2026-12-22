@@ -77,7 +77,7 @@ public class NotebookPanel extends javax.swing.JPanel {
         cmbItem.setModel(new DefaultComboBoxModel<Object>(Notebook.Item.values()));
 
         table = new JTable(model);
-        table.setRowHeight(27);
+        table.setRowHeight(23);
         table.getTableHeader().setReorderingAllowed(false);
         table.setDefaultRenderer(Object.class, new Renderer());
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
@@ -99,11 +99,12 @@ public class NotebookPanel extends javax.swing.JPanel {
         pnlChart.setBorder(BorderFactory.createTitledBorder("График по вашим числам"));
 
         scrConclusion.setBorder(BorderFactory.createTitledBorder("Вывод по пункту"));
-        txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
+        txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
 
         spnDegree.setModel(new SpinnerNumberModel(2, 0, 12, 1));
         lblDegree.setToolTipText("Степень полинома, при которой в пункте а "
                 + "полная ошибка оказалась наименьшей");
+        lblFixed.setFont(lblFixed.getFont().deriveFont(Font.PLAIN, 15f));
         lblCheck.setText(" ");
         showItem();
     }
@@ -155,7 +156,7 @@ public class NotebookPanel extends javax.swing.JPanel {
         model.setPage(it, p, quantities());
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         for (int i = 0; i < table.getColumnCount(); i++) {
-            table.getColumnModel().getColumn(i).setPreferredWidth(i == 0 ? 65 : 205);
+            table.getColumnModel().getColumn(i).setPreferredWidth(i == 0 ? 60 : 110);
         }
         btnQuantity.setVisible(quantities().size() > 1);
         int chosen = owner.getNotebook().getChosenDegree();
@@ -485,6 +486,10 @@ public class NotebookPanel extends javax.swing.JPanel {
             Component c = super.getTableCellRendererComponent(
                     t, value, selected, focus, row, column);
             Notebook.Line l = model.line(row);
+            if (column > 0 && value instanceof String && !value.toString().isEmpty()
+                    && !Model.UNDEFINED.equals(value)) {
+                setText(String.format(Locale.ROOT, "%.4g", Double.parseDouble(value.toString())));
+            }
             if (!selected) {
                 c.setBackground(l != null && l.isSuspicious()
                         ? new Color(0xFD, 0xEB, 0xD0) : Color.WHITE);
@@ -652,12 +657,8 @@ public class NotebookPanel extends javax.swing.JPanel {
             if (v == null) {
                 return "";
             }
-            double a = Math.abs(v);
-            if (v == Math.rint(v) && a < 1e6) {
+            if (v == Math.rint(v) && Math.abs(v) < 1e6) {
                 return String.format(Locale.ROOT, "%.0f", v);
-            }
-            if (a >= 1e5 || (a > 0 && a < 1e-3)) {
-                return String.format(Locale.ROOT, "%.4g", v);
             }
             return String.valueOf(v);
         }
@@ -869,39 +870,29 @@ public class NotebookPanel extends javax.swing.JPanel {
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblItem)
                     .addComponent(cmbItem))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblFixed)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblSource)
                     .addComponent(spnSourceRow)
                     .addComponent(lblDegree)
                     .addComponent(spnDegree))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(scrTable, 250, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(scrTable, 173, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(pnlTableButtons, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(pnlChart, 250, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(pnlChart, 173, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(pnlChartButtons, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(scrConclusion, javax.swing.GroupLayout.PREFERRED_SIZE, 80, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(scrConclusion, javax.swing.GroupLayout.PREFERRED_SIZE, 60, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addComponent(lblCheck)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(btnBack)
                     .addComponent(btnTask)
                     .addComponent(btnHelp)
-                    .addComponent(btnReport))
-                .addContainerGap())
+                    .addComponent(btnReport)))
         );
     }// </editor-fold>//GEN-END:initComponents
 

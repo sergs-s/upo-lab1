@@ -4,9 +4,7 @@ import java.util.Locale;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import javax.swing.BorderFactory;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
@@ -30,7 +28,7 @@ import java.awt.event.MouseEvent;
 /**
  * Экран результатов расчёта.
  *
- * Слева от таблицы – чертёж пролёта, справа – ход дальности на выбранной
+ * Под таблицей слева – чертёж пролёта, справа – ход измеряемой величины на выбранной
  * выборке с отсчётами и аппроксимирующей кривой. Показан только тот режим
  * обработки, который обучающийся задал сам; никаких готовых зависимостей
  * ошибки от параметров режима здесь нет – их обучающийся добывает сам,
@@ -39,7 +37,7 @@ import java.awt.event.MouseEvent;
 public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scrollable {
     @Override public boolean getScrollableTracksViewportWidth() { return true; }
     @Override public boolean getScrollableTracksViewportHeight() {
-        return getParent() != null && getParent().getHeight() >= getPreferredSize().height;
+        return getParent() != null && getParent().getHeight() >= getMinimumSize().height;
     }
     @Override public java.awt.Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
     @Override public int getScrollableUnitIncrement(java.awt.Rectangle r, int axis, int direction) { return 24; }
@@ -59,17 +57,9 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
     private InputData data;
     private Trajectory trajectory;
-    private long seed = 20250101L;
-
-    /**
-     * Ошибки оценки, полученные в последовательных реализациях шума при
-     * неизменном режиме обработки. По ним видно, что таблица содержит
-     * характеристики ошибок, а не результат отдельного опыта: среднее
-     * по опытам сходится к динамической составляющей, разброс – к случайной.
-     */
-    private final List<Double> trials = new ArrayList<>();
-    /** То же для ошибок оценки радиальной скорости. */
-    private final List<Double> speedTrials = new ArrayList<>();
+    private static final long SEED = 20250101L;
+    private javax.swing.JDialog errorDialog;
+    private final javax.swing.JLabel errorDetails = new javax.swing.JLabel();
 
     /**
      * Переключатель иллюстраций между дальностью и скоростью: виден при
@@ -97,7 +87,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     private void customize() {
         table = new JTable(model);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setRowHeight(27);
+        table.setRowHeight(24);
         table.getTableHeader().setReorderingAllowed(false);
         table.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
             @Override
@@ -135,7 +125,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         }
         lblWrite.setText(writeHint(InputData.Measured.RANGE));
 
-        javax.swing.JPanel pictures = new javax.swing.JPanel(new GridLayout(1, 3, 8, 0));
+        javax.swing.JPanel pictures = new javax.swing.JPanel(new GridLayout(1, 2));
         btnPictureSpeed.setFocusable(false);
         btnPictureSpeed.setToolTipText("Показать на рисунках дальность или радиальную скорость");
         btnPictureSpeed.addActionListener(new java.awt.event.ActionListener() {
@@ -149,18 +139,21 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         pictureBar.add(btnPictureSpeed);
         pictureBar.setVisible(false);
         pnlPictures.setLayout(new BorderLayout());
-        pnlPictures.add(pictureBar, BorderLayout.NORTH);
+        pnlModeButtons.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 0));
+        pnlModeButtons.add(pictureBar, 0);
+        addHierarchyListener(e -> {
+            if (!isShowing() && errorDialog != null) errorDialog.setVisible(false);
+        });
         pnlPictures.add(pictures, BorderLayout.CENTER);
         javax.swing.JPanel geometryPanel = new javax.swing.JPanel(new BorderLayout());
-        geometryPanel.setBorder(BorderFactory.createTitledBorder(GROUND_TITLE));
+        geometryBorder = BorderFactory.createTitledBorder(GROUND_TITLE);
+        geometryPanel.setBorder(geometryBorder);
         geometryPanel.add(geometry, BorderLayout.CENTER);
-        geometryBorder = (javax.swing.border.TitledBorder) geometryPanel.getBorder();
         pictures.add(geometryPanel);
         pictures.add(wrap(fit, "Измерения и аппроксимирующий полином"));
-        pictures.add(wrap(errors, "Ход ошибок по интервалу усреднения"));
 
         lblMode.setFont(lblMode.getFont().deriveFont(Font.BOLD));
-        lblCaption.setText(CAPTION);
+        lblWrite.setFont(lblWrite.getFont().deriveFont(Font.PLAIN, 15f));
     }
 
     /**
@@ -177,18 +170,8 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             what = "значения ERD, ERS и ER";
         }
         return "<html><b>В рабочую тетрадь выпишите " + what + " из первой строки "
-                + "таблицы</b> – так предписывает "
-                + "руководство к работе (п. 4.3): для построения графиков "
-                + "зависимостей ошибок от параметров режима обработки из "
-                + "таблицы берётся каждый раз первая строка. Остальные строки "
-                + "показывают, как те же ошибки меняются по интервалу "
-                + "измерений."
-                + (Settings.notebookTransfer()
-                        ? "<br>Чтобы не переписывать числа от руки, щёлкните "
-                        + "по строке правой кнопкой мыши и укажите пункт "
-                        + "задания, в таблицу которого их занести."
-                        : "")
-                + "</html>";
+                + "таблицы.</b> Остальные строки показывают, как ошибки меняются "
+                + "по интервалу измерений.</html>";
     }
 
     /** Заголовки чертежа для наземного и бортового измерителя. */
@@ -199,26 +182,53 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         javax.swing.JPanel p = new javax.swing.JPanel(new BorderLayout());
         p.setBorder(BorderFactory.createEtchedBorder());
         javax.swing.JLabel heading = new javax.swing.JLabel("<html>" + title + "</html>");
-        heading.setBorder(BorderFactory.createEmptyBorder(2, 4, 3, 4));
+        heading.setToolTipText("Аппроксимирующая кривая проведена методом наименьших квадратов.");
         p.add(heading, BorderLayout.NORTH);
         p.add(view, BorderLayout.CENTER);
         return p;
     }
 
     private static final String CAPTION =
-            "<html>Аппроксимирующая кривая проведена методом наименьших квадратов: "
-            + "коэффициенты полинома определены из условия минимума суммы квадратов "
-            + "отклонений измерений от кривой (серые отрезки). На правом рисунке "
-            + "показан ход обеих составляющих ошибки по интервалу усреднения: "
-            + "динамическая Δ(t) есть разность истинного значения параметра "
-            + "(дальности или радиальной скорости) и его оценки при отсутствии "
-            + "шума, коридор ±σ(t) отвечает случайной составляющей. "
-            + "В момент привязки они равны ERD и ERS (для скорости – EVD и EVS) "
-            + "выбранной строки таблицы; "
-            + "при переносе привязки внутри выборки эти значения меняются, "
-            + "и наименьшими они оказываются вблизи середины интервала.</html>";
+            "Динамическая ошибка Δ(t) — разность истинного значения параметра "
+            + "(дальности или радиальной скорости) и его оценки при отсутствии шума. "
+            + "Коридор ±σ(t) показывает случайную составляющую. "
+            + "В момент привязки модуль динамической ошибки и среднеквадратическое отклонение "
+            + "соответствуют ERD и ERS для дальности или EVD и EVS для скорости в выбранной строке. "
+            + "При переносе привязки внутри выборки эти значения меняются. "
+            + "Сравните их в начале, в середине и в конце интервала.";
 
-    /** Вызывается при каждом показе экрана: считает таблицу заново. */
+    private void btnErrorsActionPerformed(java.awt.event.ActionEvent evt) {
+        if (lastRow == null) return;
+        if (errorDialog == null) {
+            errorDialog = new javax.swing.JDialog(owner, "Ход ошибок по интервалу усреднения", false);
+            javax.swing.JPanel body = new javax.swing.JPanel(new BorderLayout());
+            body.add(errorDetails, BorderLayout.NORTH);
+            body.add(errors, BorderLayout.CENTER);
+            javax.swing.JTextArea explanation = new javax.swing.JTextArea(CAPTION, 6, 0);
+            explanation.setFont(lblWrite.getFont());
+            explanation.setEditable(false);
+            explanation.setLineWrap(true);
+            explanation.setWrapStyleWord(true);
+            explanation.setOpaque(false);
+            javax.swing.JPanel footer = new javax.swing.JPanel(new BorderLayout());
+            javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(explanation);
+            scroll.setBorder(null);
+            footer.add(scroll, BorderLayout.CENTER);
+            javax.swing.JButton close = new javax.swing.JButton("Закрыть");
+            close.addActionListener(e -> errorDialog.setVisible(false));
+            javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
+            buttons.add(close);
+            footer.add(buttons, BorderLayout.SOUTH);
+            body.add(footer, BorderLayout.SOUTH);
+            errorDialog.setContentPane(body);
+            errorDialog.setMinimumSize(new java.awt.Dimension(560, 440));
+            errorDialog.setSize(Math.min(owner.getWidth(), 940), Math.min(owner.getHeight(), 660));
+            errorDialog.setLocationRelativeTo(owner);
+        }
+        errorDialog.setVisible(true);
+        errorDialog.toFront();
+    }
+
     public void onShown() {
         reload(owner.getInputData(), "Выберите строку таблицы, чтобы увидеть эту выборку на графике");
     }
@@ -241,11 +251,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         lblMode.setText(describe(data));
         lblWrite.setText(count == 0 ? "" : writeHint(data.getMeasured()));
         pnlPictures.setVisible(count > 0);
-        btnNoise.setEnabled(count > 0);
+        btnErrors.setEnabled(count > 0);
         if (count == 0) {
             lastRealization = null;
             lastRow = null;
-            lblNoise.setText("");
+            if (errorDialog != null) errorDialog.setVisible(false);
             String message = valid ? "В прежнем режиме нет допустимых выборок. Измените параметры."
                     : data.getStep() > Validation.stepLimit(data) ? Validation.stepLimitMessage(data)
                     : "Проверьте параметры режима обработки.";
@@ -258,14 +268,14 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             selected = 0;
         }
         int row = Math.max(0, selected);
-        // Слушатель выбора одновременно перестраивает рисунки и сбрасывает статистику.
+        // Слушатель выбора перестраивает рисунки для выбранной строки.
         table.setRowSelectionInterval(row, row);
         owner.setStatus(status);
     }
 
     private static String describe(InputData d) {
-        return String.format(Locale.ROOT, "<html>Режим обработки: степень полинома m = %d, объём "
-                + "выборки N = %d, шаг измерений Δt = %s с, привязка M0 = %d "
+        return String.format(Locale.ROOT, "<html>Режим обработки: m = %d, "
+                + "N = %d, Δt = %s с, M0 = %d "
                 + "(интервал усреднения %s с)</html>",
                 d.getDegree(), d.getSampleSize(), num(d.getStep()), d.getAnchor(),
                 num(d.averagingInterval()));
@@ -273,29 +283,13 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
     /** Перестраивает оба рисунка под выбранную строку таблицы. */
     private void updatePictures() {
-        updatePictures(false);
-    }
-
-    /**
-     * Перестраивает рисунки под выбранную строку таблицы.
-     *
-     * @param nextTrial true – показана очередная реализация шума при том же
-     *                  режиме обработки, накопленная статистика сохраняется
-     */
-    private void updatePictures(boolean nextTrial) {
         int row = table == null ? -1 : table.getSelectedRow();
         if (data == null || row < 0 || row >= model.getRowCount()) {
             return;
         }
         ErrorRow r = model.row(row);
         lastRow = r;
-        lastRealization = new Realization(data, trajectory, r.getWindowStart(), seed);
-        if (!nextTrial) {
-            trials.clear();
-            speedTrials.clear();
-        }
-        trials.add(lastRealization.error());
-        speedTrials.add(lastRealization.speedError());
+        lastRealization = new Realization(data, trajectory, r.getWindowStart(), SEED);
         render();
     }
 
@@ -308,7 +302,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         return m == InputData.Measured.BOTH && btnPictureSpeed.isSelected();
     }
 
-    /** Перерисовывает иллюстрации и сводку по уже смоделированным опытам. */
+    /** Обновляет рисунки по выбранной строке. */
     private void render() {
         if (lastRealization == null || lastRow == null) {
             return;
@@ -316,7 +310,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         boolean both = data.getMeasured() == InputData.Measured.BOTH;
         if (pictureBar.isVisible() != both) {
             pictureBar.setVisible(both);
-            pnlPictures.revalidate();
+            pnlModeButtons.revalidate();
         }
         boolean speed = showsSpeed();
         geometryBorder.setTitle(data.getMeasurer() == InputData.Measurer.AIRBORNE
@@ -331,57 +325,12 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         } else {
             errors.show(profile, speed);
         }
-        lblNoise.setText(statistics(lastRow, speed));
-    }
-
-    /**
-     * Сводка по накопленным реализациям: ошибка текущего опыта, среднее
-     * и разброс по всем опытам в сопоставлении с расчётными динамической
-     * и случайной ошибками (дальности или скорости – той величины, что
-     * показана на рисунках).
-     */
-    private String statistics(ErrorRow r, boolean speed) {
-        List<Double> list = speed ? speedTrials : trials;
-        String unit = speed ? "м/с" : "м";
-        String dName = speed ? "EVD" : "ERD";
-        String sName = speed ? "EVS" : "ERS";
-        double dCalc = speed ? r.getSpeedDynamic() : r.getRangeDynamic();
-        double sCalc = speed ? r.getSpeedRandom() : r.getRangeRandom();
-        int n = list.size();
-        double current = list.get(n - 1);
-        StringBuilder sb = new StringBuilder("<html>");
-        if (Double.isNaN(current)) {
-            sb.append("При m = 0 полином дальности не даёт оценки скорости.");
-            return sb.append("</html>").toString();
-        }
-        sb.append(String.format(Locale.ROOT, "<b>Ошибка оценки %s в данной реализации: %+.4g %s.</b>"
-                + " В таблице приведены характеристики ошибок, а не результат "
-                + "отдельного опыта, поэтому от реализации шума они не зависят.",
-                speed ? "скорости" : "дальности", current, unit));
-        if (n < 2) {
-            sb.append("&nbsp; Нажмите «Другая реализация шума», чтобы увидеть, "
-                    + "как эта ошибка меняется от опыта к опыту при неизменных "
-                    + "характеристиках в таблице.");
-        } else {
-            double sum = 0;
-            for (double e : list) {
-                sum += e;
-            }
-            double mean = sum / n;
-            double var = 0;
-            for (double e : list) {
-                var += (e - mean) * (e - mean);
-            }
-            double sd = Math.sqrt(var / (n - 1));
-            sb.append(String.format(Locale.ROOT, "&nbsp; По %d опытам: среднее %+.4g %s "
-                    + "(расчётная %s = %.4g %s), разброс %.4g %s "
-                    + "(расчётная %s = %.4g %s).",
-                    n, mean, unit, dName, dCalc, unit, sd, unit, sName, sCalc, unit));
-        }
-        if (!r.isInsideInterval()) {
-            sb.append("&nbsp; Выборка выходит за интервал измерений.");
-        }
-        return sb.append("</html>").toString();
+        lblWrite.setText(writeHint(data.getMeasured()).replace("</html>", lastRow.isInsideInterval()
+                ? "</html>" : " Выборка выходит за интервал измерений.</html>"));
+        errorDetails.setText(String.format(Locale.ROOT,
+                "<html>Строка %d · %s · t = %s с · m = %d · N = %d · Δt = %s с · M0 = %d</html>",
+                table.getSelectedRow() + 1, speed ? "радиальная скорость" : "дальность",
+                num(lastRow.getTime()), data.getDegree(), data.getSampleSize(), num(data.getStep()), data.getAnchor()));
     }
 
     /**
@@ -493,13 +442,6 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
               .append(num(speed ? r.getSpeedTotal() : r.getRangeTotal()));
         }
         return sb.toString();
-    }
-
-    private void btnNoiseActionPerformed(java.awt.event.ActionEvent evt) {
-        seed = new Random().nextLong();
-        updatePictures(true);
-        owner.setStatus("Другая реализация шума: отсчёты и аппроксимирующий "
-                + "полином изменились, характеристики ошибок в таблице – нет");
     }
 
     private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
@@ -644,20 +586,24 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
         lblMode = new javax.swing.JLabel();
         pnlModeButtons = new javax.swing.JPanel();
+        btnErrors = new javax.swing.JButton();
         btnModeParams = new javax.swing.JButton();
         scrTable = new javax.swing.JScrollPane();
         lblWrite = new javax.swing.JLabel();
         pnlPictures = new javax.swing.JPanel();
-        lblCaption = new javax.swing.JLabel();
-        lblNoise = new javax.swing.JLabel();
-        pnlNoiseButtons = new javax.swing.JPanel();
-        btnNoise = new javax.swing.JButton();
         btnBack = new javax.swing.JButton();
         btnHelp = new javax.swing.JButton();
         btnTask = new javax.swing.JButton();
         btnNotebook = new javax.swing.JButton();
 
         lblMode.setText("Режим обработки");
+
+        btnErrors.setText("График ошибок");
+        btnErrors.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnErrorsActionPerformed(evt);
+            }
+        });
 
         btnModeParams.setText("Параметры режима обработки");
         btnModeParams.addActionListener(new java.awt.event.ActionListener() {
@@ -672,10 +618,13 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             pnlModeButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(pnlModeButtonsLayout.createSequentialGroup()
                 .addGap(0, 0, Short.MAX_VALUE)
+                .addComponent(btnErrors, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(btnModeParams, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
         pnlModeButtonsLayout.setVerticalGroup(
             pnlModeButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(btnErrors, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
             .addComponent(btnModeParams, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
         );
 
@@ -692,36 +641,12 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
         lblWrite.setText(" ");
 
-        lblCaption.setText(" ");
-
-        lblNoise.setText(" ");
-
         btnBack.setText("К вводу данных");
         btnBack.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 btnBackActionPerformed(evt);
             }
         });
-
-        btnNoise.setText("Другая реализация шума");
-        btnNoise.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnNoiseActionPerformed(evt);
-            }
-        });
-
-        javax.swing.GroupLayout pnlNoiseButtonsLayout = new javax.swing.GroupLayout(pnlNoiseButtons);
-        pnlNoiseButtons.setLayout(pnlNoiseButtonsLayout);
-        pnlNoiseButtonsLayout.setHorizontalGroup(
-            pnlNoiseButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(pnlNoiseButtonsLayout.createSequentialGroup()
-                .addGap(0, 0, Short.MAX_VALUE)
-                .addComponent(btnNoise, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-        );
-        pnlNoiseButtonsLayout.setVerticalGroup(
-            pnlNoiseButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(btnNoise, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-        );
 
         btnHelp.setText("Сведения из теории");
         btnHelp.addActionListener(new java.awt.event.ActionListener() {
@@ -756,9 +681,6 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
                     .addComponent(scrTable, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(lblWrite, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(pnlPictures, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(lblCaption, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(lblNoise, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(pnlNoiseButtons, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
                         .addGap(0, 0, Short.MAX_VALUE)
                         .addComponent(btnBack, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -773,45 +695,29 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
                 .addComponent(lblMode)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(pnlModeButtons, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(scrTable, javax.swing.GroupLayout.PREFERRED_SIZE, 205, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(scrTable, 88, 187, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addComponent(lblWrite)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(pnlPictures, 275, 275, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(lblCaption)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(lblNoise)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(pnlNoiseButtons, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(pnlPictures, 201, 270, Short.MAX_VALUE)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(btnBack)
                     .addComponent(btnTask)
                     .addComponent(btnHelp)
-                    .addComponent(btnNotebook))
-                .addContainerGap())
+                    .addComponent(btnNotebook)))
         );
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnBack;
+    private javax.swing.JButton btnErrors;
     private javax.swing.JButton btnHelp;
     private javax.swing.JButton btnModeParams;
-    private javax.swing.JButton btnNoise;
     private javax.swing.JButton btnNotebook;
     private javax.swing.JButton btnTask;
-    private javax.swing.JLabel lblCaption;
     private javax.swing.JLabel lblMode;
-    private javax.swing.JLabel lblNoise;
     private javax.swing.JLabel lblWrite;
     private javax.swing.JPanel pnlModeButtons;
-    private javax.swing.JPanel pnlNoiseButtons;
     private javax.swing.JPanel pnlPictures;
     private javax.swing.JScrollPane scrTable;
     // End of variables declaration//GEN-END:variables

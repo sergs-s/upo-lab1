@@ -152,6 +152,17 @@ public final class IntervalScenario {
                 "Общий предел для разных опытов");
         click(notebook, "btnPlot");
         check(label(notebook, "lblCheck").contains("График построен"), "Сверка тетради");
+        JTable cells = (JTable) field(notebook, "table");
+        for (int i = 0; i < cells.getRowCount(); i++) {
+            for (int j = 1; j < cells.getColumnCount(); j++) {
+                String raw = cells.getValueAt(i, j).toString();
+                if (raw.isEmpty() || raw.equals("–")) continue;
+                JLabel shown = (JLabel) cells.prepareRenderer(cells.getCellRenderer(i, j), i, j);
+                check(shown.getText().equals(String.format(java.util.Locale.ROOT, "%.4g",
+                        Double.parseDouble(raw))), "Четыре значащие цифры");
+                check(raw.equals(cells.getValueAt(i, j)), "Точность числа в модели");
+            }
+        }
         ZoomCheck.chart(notebook.getChart(), "notebook");
         page.setSourceRow(5);
         notebook.onShown();
