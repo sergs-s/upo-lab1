@@ -140,7 +140,7 @@ public class InputPanel extends javax.swing.JPanel {
         scrMessages.setBorder(BorderFactory.createTitledBorder(
                 "Проверка исходных данных"));
 
-        txtMessages.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
+        txtMessages.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         txtMessages.setOpaque(false);
 
         cmbMeasurer.setModel(new DefaultComboBoxModel<Object>(InputData.Measurer.values()));

@@ -42,7 +42,7 @@ public class LoginPanel extends javax.swing.JPanel {
         roleGroup.add(rbTeacher);
         rbStudent.setSelected(true);
 
-        txtInfo.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
+        txtInfo.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         txtInfo.setOpaque(false);
         txtInfo.setText(INFO);
         txtInfo.setCaretPosition(0);
