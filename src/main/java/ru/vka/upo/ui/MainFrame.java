@@ -45,10 +45,11 @@ public class MainFrame extends javax.swing.JFrame {
 
     private Dimension normalSize;
 
-    private static int pixels(String key, int fallback) {
+    // Сохранённый размер задан в физических пикселях, исходный — в единицах Swing.
+    private static int windowDimension(String key, double scale, int fallback) {
         try {
             int n = Integer.parseInt(Settings.get(key, ""));
-            return n > 0 ? n : fallback;
+            return n > 0 ? (int) Math.round(n / scale) : fallback;
         } catch (NumberFormatException e) {
             return fallback;
         }
@@ -68,8 +69,8 @@ public class MainFrame extends javax.swing.JFrame {
         int w = area.width - insets.left - insets.right;
         int h = area.height - insets.top - insets.bottom;
         java.awt.geom.AffineTransform scale = config.getDefaultTransform();
-        int width = (int) Math.round(pixels("window.width", 1600) / scale.getScaleX());
-        int height = (int) Math.round(pixels("window.height", 1000) / scale.getScaleY());
+        int width = windowDimension("window.width", scale.getScaleX(), 1400);
+        int height = windowDimension("window.height", scale.getScaleY(), 810);
         setMinimumSize(new Dimension(Math.min(w, 1000), Math.min(h, 640)));
         setSize(Math.min(w, Math.max(1000, width)), Math.min(h, Math.max(640, height)));
         setLocation(area.x + insets.left + (w - getWidth()) / 2,
