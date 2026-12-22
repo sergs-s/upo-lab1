@@ -96,7 +96,7 @@ final class Flight3D extends JPanel {
 
     /** Результаты показывают момент привязки, без таймера и новой реализации шума. */
     void showResult(InputData input, Trajectory.Orbital trajectory, double anchorTime) {
-        if (orbit != trajectory) background = null;
+        if (orbit != trajectory || airborne != (data.getMeasurer() == InputData.Measurer.AIRBORNE)) background = null;
         orbit = trajectory;
         data = input;
         airborne = data.getMeasurer() == InputData.Measurer.AIRBORNE;
@@ -115,6 +115,8 @@ final class Flight3D extends JPanel {
         Vec unit() { return mul(1 / sqrt(dot(this))); }
     }
 
+    // Красное Село, Санкт-Петербург. Локальные оси: восток, зенит, юг.
+    static final double LATITUDE = 59.73, LONGITUDE = 30.09;
     static final Vec STATION = new Vec(0, 1, 0);
 
     static Vec position(Trajectory.Orbital orbit, double t) {
@@ -123,7 +125,7 @@ final class Flight3D extends JPanel {
         return new Vec(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).mul(orbit.getOrbitRadius() / R);
     }
 
-    private final class Camera {
+    final class Camera {
         final Vec right = new Vec(cos(yaw), 0, -sin(yaw));
         final Vec up = new Vec(-sin(yaw) * sin(elevation), cos(elevation), -cos(yaw) * sin(elevation));
         final Vec eye = new Vec(sin(yaw) * cos(elevation), sin(elevation), cos(yaw) * cos(elevation));
@@ -141,6 +143,9 @@ final class Flight3D extends JPanel {
         // При отдалении плавно переводим фокус со станции на центр Земли.
         final double focus = min(1, max(0, (zoom - .28) / .43));
         final double cy = getHeight() * .51 + scale * up.y * center * focus;
+        // У модели DSN начало координат на оси подвеса, на 33,9 м выше фундамента.
+        final double dishSize = max(20, min(131, scale * min(.098, .78*(radius-1))));
+        final Vec pivot = airborne ? STATION : STATION.mul(1 + dishSize / scale * 33.9 / 70);
         double x(Vec v) { return cx + scale * right.dot(v); }
         double y(Vec v) { return cy - scale * up.dot(v); }
         boolean visible(Vec v) {
@@ -181,13 +186,13 @@ final class Flight3D extends JPanel {
                 10f, new float[]{6f, 4f}, 0f));
         g.setColor(new Color(255, 248, 218, 225));
         for (int n = SmoothingModel.SEGMENT; n <= shown; n += SmoothingModel.SEGMENT) {
-            camera.line(g, STATION, position(orbit, model.time(n - 1)));
+            camera.line(g, camera.pivot, position(orbit, model.time(n - 1)));
         }
         // После последней вспышки не перекрываем штриховую границу сплошным лучом.
         if (flash || shown < SmoothingModel.COUNT) {
             g.setStroke(new BasicStroke(flash ? 3f : 1.7f));
             g.setColor(flash ? new Color(0xff705e) : GOLD);
-            camera.line(g, STATION, sat);
+            camera.line(g, camera.pivot, sat);
         }
         g.setColor(GOLD);
         for (int i = 0; i < shown; i++) {
@@ -260,7 +265,7 @@ final class Flight3D extends JPanel {
             g.fill(new Ellipse2D.Double(c.cx - r - i, c.cy - r - i, 2 * (r + i), 2 * (r + i)));
         }
         // Обратная проекция видимой полусферы. География служит только ориентиром.
-        double lat = toRadians(54), sl = sin(lat), cl = cos(lat);
+        double lat = toRadians(LATITUDE), sl = sin(lat), cl = cos(lat);
         int[] pixels = ((java.awt.image.DataBufferInt) background.getRaster().getDataBuffer()).getData();
         for (int j = max(0, (int) (c.cy - r)); j < h; j++) {
             double v = (c.cy - j) / r;
@@ -272,7 +277,7 @@ final class Flight3D extends JPanel {
                 double east = c.right.x*u + c.up.x*v + c.eye.x*z;
                 double zenith = c.up.y*v + c.eye.y*z;
                 double south = c.right.z*u + c.up.z*v + c.eye.z*z;
-                double lon = 34 + toDegrees(atan2(east, cl*zenith + sl*south));
+                double lon = LONGITUDE + toDegrees(atan2(east, cl*zenith + sl*south));
                 double phi = toDegrees(asin(max(-1, min(1, sl*zenith - cl*south))));
                 int x = (int) ((lon + 180)*6) % 2160, y = min(1079, (int) ((90-phi)*6));
                 boolean land = Land.MAP.getRaster().getSample(x,y,0) != 0;
@@ -348,17 +353,31 @@ final class Flight3D extends JPanel {
         g.setStroke(new BasicStroke(1.5f));
         g.draw(new Arc2D.Double(c.cx-rx, y-ry, 2*rx, 2*ry, 180, 180, Arc2D.OPEN));
 
-        // Радиальная проекция на единичную Землю сохраняет центральный угол.
-        // На дальней половине окружности рисуем только часть над горизонтом.
-        double groundY = c.cy - entry.y/radius*c.up.y*c.scale;
-        double horizon = toDegrees(asin(min(1, entry.y*c.eye.y / (rim*c.up.y))));
-        rx /= radius;
-        ry /= radius;
+        // Контур на Земле задан в тех же координатах, что и трасса.
+        // Начало каждого штриха закреплено на поверхности при вращении камеры.
+        Path2D boundary = new Path2D.Double();
+        final int dashes = 144;
+        for (int i = 0; i < dashes; i++) {
+            boolean drawing = false;
+            for (int k = 0; k <= 6; k++) {
+                Vec point = groundBoundary(entry, 2*PI*(i + k/12.0)/dashes);
+                if (!c.visible(point)) {
+                    drawing = false;
+                    continue;
+                }
+                if (drawing) boundary.lineTo(c.x(point), c.y(point));
+                else boundary.moveTo(c.x(point), c.y(point));
+                drawing = true;
+            }
+        }
         g.setColor(new Color(0x98ffae));
-        g.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-                1f, new float[]{6f, 5f}, 0f));
-        g.draw(new Arc2D.Double(c.cx-rx, groundY-ry, 2*rx, 2*ry,
-                180-horizon, 180+2*horizon, Arc2D.OPEN));
+        g.setStroke(new BasicStroke(1.1f));
+        g.draw(boundary);
+    }
+
+    static Vec groundBoundary(Vec entry, double angle) {
+        double r = hypot(entry.x, entry.z);
+        return new Vec(r*cos(angle), entry.y, r*sin(angle)).unit();
     }
 
     private void orbit(Graphics2D g) {
@@ -366,11 +385,13 @@ final class Flight3D extends JPanel {
         Trajectory.Orbital o = orbit;
         Path2D arc = new Path2D.Double(), trace = new Path2D.Double();
         boolean drawing = false;
+        // Штрихи трассы закреплены за моментами пролёта.
+        int period = model == null ? 10 : 4;
         for (int i = 0; i <= 160; i++) {
             Vec p = position(o, start + (end - start) * i / 160);
             if (i == 0) arc.moveTo(c.x(p),c.y(p)); else arc.lineTo(c.x(p),c.y(p));
             Vec ground = p.unit();
-            if (c.visible(ground)) {
+            if (c.visible(ground) && i % period <= period/2) {
                 if (drawing) trace.lineTo(c.x(ground),c.y(ground));
                 else trace.moveTo(c.x(ground),c.y(ground));
                 drawing = true;
@@ -396,14 +417,13 @@ final class Flight3D extends JPanel {
                 g.draw(pass);
             }
         }
-        g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-                1, new float[]{4,5}, 0));
+        g.setStroke(new BasicStroke(1.4f));
         g.setColor(new Color(173, 227, 236, 173));
         g.draw(trace);
         g.setColor(CYAN);
         for (int side = 0; side < 2; side++) {
             Vec p = position(o, side == 0 ? start : end);
-            if (model != null) c.line(g, STATION, p);
+            if (model != null) c.line(g, c.pivot, p);
             double x = c.x(p), y = c.y(p);
             g.fill(new Ellipse2D.Double(x-4,y-4,8,8));
             if (model != null && x >= 0 && x <= getWidth() && y > 83 && y < getHeight()-28) {
@@ -450,17 +470,10 @@ final class Flight3D extends JPanel {
 
     private FlightMesh stationMesh, spacecraftMesh;
 
-    private double antennaSize() {
-        return max(20, min(131, camera.scale * min(.098, .78*(camera.radius-1))));
-    }
-
     private void antenna(Graphics2D g, Vec sat) {
         Camera c = camera;
-        double x = c.x(STATION), pivot = c.y(STATION);
-        double size = antennaSize();
-        // В файле DSN центр подвеса расположен на высоте 33,9 м.
-        // Совмещаем ось подвеса с расчётной точкой измерителя.
-        double y = pivot + size * 33.9 / 70 * c.up.y;
+        double x = c.x(STATION), y = c.y(STATION);
+        double size = c.dishSize;
         Vec direction = sat.plus(STATION.mul(-1)).unit();
         double horizontal = hypot(direction.x, direction.z);
         Vec forward = horizontal < 1e-10 ? new Vec(1,0,0)
@@ -471,9 +484,10 @@ final class Flight3D extends JPanel {
         Vec[] mount = {forward, STATION, hinge};
         Vec[] mirror = {across, direction, hinge};
         g.setColor(new Color(3, 15, 29, 130));
-        g.fill(new Ellipse2D.Double(x-size*.26, y-size*.06, size*.52, size*.14));
+        double shadow = size*.26;
+        g.fill(new Ellipse2D.Double(x-shadow, y-shadow*c.eye.y, 2*shadow, 2*shadow*c.eye.y));
         if (stationMesh == null) stationMesh = new FlightMesh("dsn");
-        stationMesh.draw(g, x, pivot, size, c.right, c.up, c.eye, fixed, mirror, mount, fixed);
+        stationMesh.draw(g, c.x(c.pivot), c.y(c.pivot), size, c.right, c.up, c.eye, fixed, mirror, mount, fixed);
         int labelY = (int)(y + (elevation > 1.15 ? size*.5 : 0)) + 20;
         if (labelY < getHeight() - 32 && (abs(c.x(sat) - x) > 130 || abs(c.y(sat) - labelY) > 23)) {
             caption(g, "Измеритель", (int)x - g.getFontMetrics().stringWidth("Измеритель")/2,
@@ -495,7 +509,7 @@ final class Flight3D extends JPanel {
         double size = max(54, min(228, camera.scale * min(.215, 2.2*(camera.radius-1)))) / 1.5;
         // Вблизи зенита спутник и станция проецируются почти в одну точку.
         double separation = hypot(camera.x(sat)-camera.x(STATION), camera.y(sat)-camera.y(STATION));
-        if (separation < antennaSize()) size *= .5 + .5*separation/antennaSize();
+        if (separation < camera.dishSize) size *= .5 + .5*separation/camera.dishSize;
         spacecraftMesh.draw(g, camera.x(sat), camera.y(sat), size, camera.right, camera.up, camera.eye,
                 new Vec[]{tangent, localY, localZ});
     }

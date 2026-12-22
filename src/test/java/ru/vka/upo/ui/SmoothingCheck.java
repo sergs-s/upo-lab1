@@ -280,6 +280,28 @@ public final class SmoothingCheck {
         return img;
     }
 
+    private static void checkGround(Flight3D scene, SmoothingModel m) throws Exception {
+        Flight3D.Camera c = (Flight3D.Camera) field(scene, "camera");
+        double base = c.y(c.pivot) + c.dishSize * 33.9 / 70 * c.up.y;
+        check("Фундамент в Красном Селе", Flight3D.LATITUDE == 59.73 && Flight3D.LONGITUDE == 30.09
+                && Math.abs(base - c.y(Flight3D.STATION)) < 1e-8);
+        Flight3D.Vec entry = Flight3D.position(m.getOrbit(), m.getEntry());
+        double worst = 0;
+        for (int i = 0; i < SmoothingModel.COUNT; i++) {
+            Flight3D.Vec foot = Flight3D.position(m.getOrbit(), m.time(i)).unit();
+            Flight3D.Vec rim = Flight3D.groundBoundary(entry, 2*Math.PI*i/SmoothingModel.COUNT);
+            for (Flight3D.Vec p : new Flight3D.Vec[]{Flight3D.STATION, foot, rim}) {
+                if (!c.visible(p)) continue;
+                // Обратная проекция пикселя на видимую полусферу карты.
+                double u = (c.x(p)-c.cx)/c.scale, v = (c.cy-c.y(p))/c.scale;
+                double z = Math.sqrt(Math.max(0, 1-u*u-v*v));
+                Flight3D.Vec diff = c.right.mul(u).plus(c.up.mul(v)).plus(c.eye.mul(z)).plus(p.mul(-1));
+                worst = Math.max(worst, Math.sqrt(diff.dot(diff)));
+            }
+        }
+        check("Привязка трассы и зоны к Земле", worst < 1e-7);
+    }
+
     private static void checkScene(String dir, int width, int height) throws Exception {
         SmoothingFrame f = SmoothingFrame.createHidden(7L);
         try {
@@ -302,6 +324,7 @@ public final class SmoothingCheck {
             check("3D в границах прежней панели", scene.isVisible() && scene.getSize().equals(size));
             String prefix = "scene_" + width;
             ImageIO.write(snapshot(f.getContentPane()), "png", new File(dir, prefix + ".png"));
+            checkGround(scene, (SmoothingModel) model);
             double zoom = (Double) field(scene, "zoom");
             scene.dispatchEvent(new MouseWheelEvent(scene, MouseEvent.MOUSE_WHEEL, 1, 0, 40, 40,
                     40, 40, 0, false, 0, 1, -1, -.5));
@@ -309,9 +332,13 @@ public final class SmoothingCheck {
             double yaw = (Double) field(scene, "yaw");
             for (int event : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED}) {
                 scene.dispatchEvent(new MouseEvent(scene, event, 1, 0,
-                        event == MouseEvent.MOUSE_PRESSED ? 30 : 100, 80, 0, 0, 1, false, MouseEvent.BUTTON1));
+                        event == MouseEvent.MOUSE_PRESSED ? 30 : 100, event == MouseEvent.MOUSE_PRESSED ? 80 : 40,
+                        0, 0, 1, false, MouseEvent.BUTTON1));
             }
             check("Поворот сцены", (Double) field(scene, "yaw") != yaw);
+            check("Ракурс у горизонта", (Double) field(scene, "elevation") < .08);
+            snapshot(scene);
+            checkGround(scene, (SmoothingModel) model);
             scene.resetView();
             check("Сброс ракурса и масштаба", (Double) field(scene, "yaw") == yaw
                     && (Double) field(scene, "zoom") == zoom);
@@ -322,6 +349,7 @@ public final class SmoothingCheck {
             ImageIO.write(snapshot(scene), "png", new File(dir, prefix + "_large.png"));
             scene.overhead();
             ImageIO.write(snapshot(scene), "png", new File(dir, prefix + "_top.png"));
+            checkGround(scene, (SmoothingModel) model);
             flat.doClick(0);
             f.validate();
             layout(f);
