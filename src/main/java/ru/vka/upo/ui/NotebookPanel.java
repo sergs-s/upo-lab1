@@ -301,7 +301,7 @@ public class NotebookPanel extends javax.swing.JPanel {
         model.fireTableDataChanged();
 
         lblCheck.setText(suspicious == 0
-                ? "График построен."
+                ? " "
                 : "Проверьте переписанное: " + suspicious
                 + (suspicious == 1 ? " строка выделена" : " строк(и) выделено")
                 + " – эти числа выпадают из расчёта.");

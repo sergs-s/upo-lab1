@@ -162,7 +162,7 @@ public final class IntervalScenario {
         List<java.awt.Rectangle> beforePlot = notebookBounds(notebook);
         click(notebook, "btnPlot");
         check(beforePlot.equals(notebookBounds(notebook)), "Построение графика не сдвигает элементы тетради");
-        check(label(notebook, "lblCheck").contains("График построен"), "Сверка тетради");
+        check(label(notebook, "lblCheck").trim().isEmpty(), "Сверка тетради");
         JTable cells = (JTable) field(notebook, "table");
         for (int i = 0; i < cells.getRowCount(); i++) {
             for (int j = 1; j < cells.getColumnCount(); j++) {
@@ -178,7 +178,7 @@ public final class IntervalScenario {
         page.setSourceRow(5);
         notebook.onShown();
         click(notebook, "btnPlot");
-        check(label(notebook, "lblCheck").contains("График построен"),
+        check(label(notebook, "lblCheck").trim().isEmpty(),
                 "Прежний номер источника не влияет на сверку");
         checkReport(f);
         int edited = page.getLines().indexOf(page.lineFor(0.1));
@@ -188,6 +188,8 @@ public final class IntervalScenario {
         click(notebook, "btnPlot");
         check(label(notebook, "lblCheck").contains("Проверьте"), "Сверка ручного ввода");
         cells.setValueAt(original, edited, 1);
+        click(notebook, "btnPlot");
+        check(label(notebook, "lblCheck").trim().isEmpty(), "После исправления предупреждение снято");
         notebook.store();
         f.showCard(MainFrame.CARD_RESULT);
         check(label(results, "lblMode").contains("M0 = 25"), "Показ фактического M0");
