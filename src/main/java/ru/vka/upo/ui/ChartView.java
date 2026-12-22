@@ -13,7 +13,7 @@ import java.awt.geom.Line2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.JPanel;
+
 
 /**
  * График зависимости, построенный по числам, которые обучающийся выписал сам.
@@ -23,7 +23,7 @@ import javax.swing.JPanel;
  * она в график не добавляет, поэтому ошибка при переписывании числа сразу
  * видна выпадающей точкой.
  */
-public class ChartView extends JPanel {
+public class ChartView extends ZoomPanel {
 
     private static final Color BG = Color.WHITE;
     private static final Color AXIS = new Color(0x88, 0x88, 0x88);
@@ -71,6 +71,7 @@ public class ChartView extends JPanel {
 
     public void clear() {
         series.clear();
+        resetZoom();
         best = null;
         picked = null;
         repaint();
@@ -99,6 +100,7 @@ public class ChartView extends JPanel {
         this.yTitle = yTitle;
         this.logX = logX;
         this.logY = logY;
+        resetZoom();
     }
 
     /** Признак того, что ось ошибок сейчас в логарифмическом масштабе. */
@@ -109,7 +111,7 @@ public class ChartView extends JPanel {
     /** Переключает ось ошибок между логарифмическим и линейным масштабом. */
     public void setLogY(boolean logY) {
         this.logY = logY;
-        repaint();
+        resetZoom();
     }
 
     public void setMessage(String message) {
@@ -119,7 +121,7 @@ public class ChartView extends JPanel {
 
     public void add(Series s) {
         series.add(s);
-        repaint();
+        resetZoom();
     }
 
     /** Изображение графика для отчёта. */
@@ -130,7 +132,7 @@ public class ChartView extends JPanel {
         g.fillRect(0, 0, w, h);
         g.setFont(getFont() == null ? new Font(Font.SANS_SERIF, Font.PLAIN, 11)
                 : getFont().deriveFont(Font.PLAIN, 11f));
-        draw(g, w, h);
+        draw(g, w, h, false);
         g.dispose();
         return img;
     }
@@ -140,11 +142,11 @@ public class ChartView extends JPanel {
         super.paintComponent(g0);
         Graphics2D g = (Graphics2D) g0.create();
         g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
-        draw(g, getWidth(), getHeight());
+        draw(g, getWidth(), getHeight(), true);
         g.dispose();
     }
 
-    private void draw(Graphics2D g, int w, int h) {
+    private void draw(Graphics2D g, int w, int h, boolean screen) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
         boolean empty = true;
@@ -152,6 +154,7 @@ public class ChartView extends JPanel {
             empty &= s.points.isEmpty();
         }
         if (empty) {
+            if (screen) inactive();
             g.setColor(Color.GRAY);
             g.drawString(message, 12, h / 2);
             return;
@@ -159,7 +162,7 @@ public class ChartView extends JPanel {
 
         int left = 66;
         int right = w - 14;
-        int top = 24;
+        int top = 30;
         int bottom = h - 56;
 
         double xlo = Double.MAX_VALUE;
@@ -194,6 +197,18 @@ public class ChartView extends JPanel {
             yhi += pad;
         }
 
+        boolean logarithmic = logX && xlo > 0;
+        if (screen) {
+            geometry(left, right, top, bottom);
+            axisTitles(g, yTitle, xTitle, (left + right) / 2 - 10, bottom + 30);
+            double a = horizontal.value(xlo, xhi, logarithmic, 0);
+            xhi = horizontal.value(xlo, xhi, logarithmic, 1);
+            xlo = a;
+            double b = vertical.value(ylo, yhi, logY, 0);
+            yhi = vertical.value(ylo, yhi, logY, 1);
+            ylo = b;
+        }
+
         // оси и сетка
         g.setColor(GRID);
         for (int k = 1; k < 5; k++) {
@@ -210,9 +225,10 @@ public class ChartView extends JPanel {
             double v = logY
                     ? Math.pow(10, Math.log10(yhi) - (Math.log10(yhi) - Math.log10(ylo)) * k / 5)
                     : yhi - (yhi - ylo) * k / 5;
-            g.drawString(tick(v), 4, y + 4);
+            double step = logY ? v * Math.expm1(Math.log(yhi / ylo) / 5) : (yhi - ylo) / 5;
+            text(g, label(v, step), 4, y + 4, left - 9);
         }
-        g.drawString(yTitle, 4, top - 9);
+        text(g, yTitle, screen ? 55 : 4, 15, w - 115);
         g.drawString(xTitle, (left + right) / 2 - 10, bottom + 30);
         // деления по оси абсцисс ставим в самих точках: их немного,
         // и обучающемуся важно видеть, какому значению параметра отвечает точка
@@ -222,20 +238,29 @@ public class ChartView extends JPanel {
                 xs.add(p[0]);
             }
         }
-        if (xs.size() <= 8) {
-            for (double v : xs) {
-                double x = xOf(v, xlo, xhi, left, right);
-                g.setColor(AXIS);
-                g.draw(new Line2D.Double(x, bottom, x, bottom + 3));
-                g.setColor(Color.DARK_GRAY);
-                String s = tick(v);
-                g.drawString(s, (float) (x - g.getFontMetrics().stringWidth(s) / 2.0),
-                        (float) (bottom + 16));
+        if (xs.size() > 8 || screen && horizontal.span < 1) {
+            xs.clear();
+            for (int i = 0; i <= 4; i++) {
+                double f = i / 4.0;
+                xs.add(logarithmic ? xlo * Math.pow(xhi / xlo, f) : xlo + f * (xhi - xlo));
             }
-        } else {
-            g.drawString(tick(xlo), left - 8, bottom + 16);
-            g.drawString(tick(xhi), right - 24, bottom + 16);
         }
+        int previous = 50;
+        for (double v : xs) {
+            int x = (int) Math.round(xOf(v, xlo, xhi, left, right));
+            String s = screen && horizontal.span < 1
+                    ? label(v, logarithmic ? v * Math.expm1(Math.log(xhi / xlo) / 4) : (xhi - xlo) / 4)
+                    : tick(v);
+            int width = g.getFontMetrics().stringWidth(s);
+            int at = Math.min(w - width - 2, Math.max(52, x - width / 2));
+            g.drawLine(x, bottom, x, bottom + 3);
+            if (at >= previous) {
+                g.drawString(s, at, bottom + 16);
+                previous = at + width + 3;
+            }
+        }
+        java.awt.Shape clip = g.getClip();
+        g.clipRect(left, top, right - left + 1, bottom - top + 1);
 
         // ряды
         for (Series s : series) {
@@ -301,19 +326,23 @@ public class ChartView extends JPanel {
             g.setColor(BEST);
             g.draw(new Ellipse2D.Double(x - 9, y - 9, 18, 18));
             String s = "минимум";
-            g.drawString(s, (float) (x - g.getFontMetrics().stringWidth(s) / 2.0),
-                    (float) (y - 13));
+            if (x >= left && x <= right && y >= top && y <= bottom) {
+                int width = g.getFontMetrics().stringWidth(s);
+                g.drawString(s, (float) Math.max(left, Math.min(right - width, x - width / 2.0)),
+                        (float) (y < top + 25 ? y + 21 : y - 13));
+            }
         }
 
         // условные обозначения
-        int lx = left;
+        g.setClip(clip);
+        int lx = 6;
         int ly = bottom + 46;
         for (Series s : series) {
             g.setColor(s.color);
             g.fill(new Ellipse2D.Double(lx, ly - 4, 6, 6));
             g.setColor(Color.DARK_GRAY);
-            g.drawString(s.title, lx + 10, ly + 2);
-            lx += 20 + g.getFontMetrics().stringWidth(s.title) + 14;
+            text(g, s.title, lx + 10, ly + 2, (w - 12) / series.size() - 15);
+            lx += (w - 12) / series.size();
         }
     }
 

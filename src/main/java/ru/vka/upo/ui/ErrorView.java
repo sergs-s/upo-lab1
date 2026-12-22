@@ -11,7 +11,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.util.Locale;
-import javax.swing.JPanel;
+
 import ru.vka.upo.core.ErrorProfile;
 
 /**
@@ -23,11 +23,9 @@ import ru.vka.upo.core.ErrorProfile;
  * таблицы: рисунок показывает, откуда берутся оба числа и как они менялись
  * бы при переносе момента привязки внутри выборки.
  */
-public class ErrorView extends JPanel {
+public class ErrorView extends ZoomPanel {
 
     private static final Color BG = new Color(0xFF, 0xFF, 0xFF);
-    private static final Color AXIS = new Color(0x88, 0x88, 0x88);
-    private static final Color GRID = new Color(0xEE, 0xEE, 0xEE);
     private static final Color BAND = new Color(0xDF, 0xEC, 0xF6);
     private static final Color BAND_EDGE = new Color(0x9E, 0xC3, 0xE0);
     private static final Color CURVE = new Color(0x2F, 0x6F, 0xA8);
@@ -54,7 +52,7 @@ public class ErrorView extends JPanel {
         this.profile = p;
         this.speed = speed;
         this.unavailable = null;
-        repaint();
+        resetZoom();
     }
 
     private double dyn(ErrorProfile p, double t) {
@@ -73,7 +71,7 @@ public class ErrorView extends JPanel {
     public void showUnavailable(String message) {
         this.profile = null;
         this.unavailable = message;
-        repaint();
+        resetZoom();
     }
 
     @Override
@@ -86,6 +84,7 @@ public class ErrorView extends JPanel {
 
         ErrorProfile p = profile;
         if (p == null) {
+            inactive();
             g.setColor(Color.GRAY);
             if (unavailable != null) {
                 int y = getHeight() / 2 - 8;
@@ -100,10 +99,10 @@ public class ErrorView extends JPanel {
             return;
         }
 
-        int left = 62;
+        int left = 71;
         int right = getWidth() - 12;
-        int top = 26;
-        int bottom = getHeight() - 48;
+        int top = 42;
+        int bottom = getHeight() - 53;
 
         double t0 = p.getWindowStart();
         double t1 = Math.max(p.getWindowEnd(), t0 + 1e-9);
@@ -125,6 +124,7 @@ public class ErrorView extends JPanel {
                 || Double.isInfinite(lo) || Double.isInfinite(hi)) {
             // ошибки не определены (например, не наблюдаема сама величина):
             // строить нечего, а шкала из «NaN» ничего не объясняет
+            inactive();
             g.setColor(Color.GRAY);
             g.drawString("Ход ошибок при этих данных не определён", 12, getHeight() / 2);
             g.dispose();
@@ -137,36 +137,21 @@ public class ErrorView extends JPanel {
         lo -= pad;
         hi += pad;
 
-        // сетка и оси
-        g.setColor(GRID);
-        for (int k = 1; k < 4; k++) {
-            int y = top + (bottom - top) * k / 4;
-            g.draw(new Line2D.Double(left, y, right, y));
-        }
-        g.setColor(AXIS);
-        g.draw(new Line2D.Double(left, top, left, bottom));
-        g.draw(new Line2D.Double(left, bottom, right, bottom));
-
-        g.setColor(Color.DARK_GRAY);
-        // формат подписей выбирается один раз по наибольшему делению: иначе
-        // на одной оси соседствуют «8e+04» и «6627»
-        String format = format(Math.max(Math.abs(lo), Math.abs(hi)));
-        for (int k = 0; k <= 4; k++) {
-            double v = hi - (hi - lo) * k / 4;
-            int y = top + (bottom - top) * k / 4;
-            g.drawString(String.format(Locale.ROOT, format, v), 6, y + 4);
-        }
-        g.drawString(speed ? "ошибка, м/с" : "ошибка, м", 6, top - 9);
+        geometry(left, right, top, bottom);
+        double a = horizontal.value(t0, t1, false, 0);
+        t1 = horizontal.value(t0, t1, false, 1);
+        t0 = a;
+        double b = vertical.value(lo, hi, false, 0);
+        hi = vertical.value(lo, hi, false, 1);
+        lo = b;
+        double unit = 1;
+        timeAxes(g, speed ? "ошибка, м/с" : "ошибка, м", t0, t1, lo / unit, hi / unit);
         String note = String.format(Locale.ROOT,
                 speed ? "в привязке: |Δ| = %s м/с, σ = %s м/с" : "в привязке: |Δ| = %s м, σ = %s м",
                 fmt(Math.abs(dyn(p, p.getAnchorTime()))), fmt(sig(p, p.getAnchorTime())));
-        int nw = g.getFontMetrics().stringWidth(note);
-        g.drawString(note, Math.max(left + 4, right - nw), top - 9);
-        g.drawString(String.format(Locale.ROOT, "%.2f", t0), left - 10, bottom + 15);
-        g.drawString(String.format(Locale.ROOT, "%.2f", t1), right - 26, bottom + 15);
-        g.drawString("t, с", (left + right) / 2, bottom + 15);
-
-        // коридор случайной ошибки ±σ(t)
+        text(g, note, 4, 32, getWidth() - 8);
+        java.awt.Shape clip = g.getClip();
+        g.clipRect(left, top, right - left + 1, bottom - top + 1);
         Path2D.Double band = new Path2D.Double();
         for (int i = 0; i <= steps; i++) {
             double t = t0 + (t1 - t0) * i / steps;
@@ -213,38 +198,27 @@ public class ErrorView extends JPanel {
 
         // момент привязки: именно эти значения выведены в таблице
         double ta = p.getAnchorTime();
-        double xa = xOf(ta, t0, t1, left, right);
-        double ya = yOf(dyn(p, ta), lo, hi, top, bottom);
-        g.setColor(ANCHOR);
-        g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
-                10f, new float[] {3f, 3f}, 0f));
-        g.draw(new Line2D.Double(xa, top, xa, bottom));
-        g.setStroke(new BasicStroke(1f));
-        g.fill(new Ellipse2D.Double(xa - 3.5, ya - 3.5, 7, 7));
-        g.drawString("привязка", (float) Math.min(xa + 4, right - 56), (float) (top + 11));
+        if (ta >= t0 && ta <= t1) {
+            double xa = xOf(ta, t0, t1, left, right);
+            double ya = yOf(dyn(p, ta), lo, hi, top, bottom);
+            g.setColor(ANCHOR);
+            g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                    10f, new float[] {3f, 3f}, 0f));
+            g.draw(new Line2D.Double(xa, top, xa, bottom));
+            g.setStroke(new BasicStroke(1f));
+            g.fill(new Ellipse2D.Double(xa - 3.5, ya - 3.5, 7, 7));
+            g.drawString("привязка", (float) Math.min(xa + 4, right - 56), (float) (top + 11));
+        }
+        g.setClip(clip);
 
         // условные обозначения
-        int[] pen = {left, bottom + 28};
+        int[] pen = {5, bottom + 33};
         legend(g, pen, right, CURVE, "Δ(t) – динамическая");
         legend(g, pen, right, BAND_EDGE, "±σ(t) – случайная");
         g.dispose();
     }
 
     /** Единый формат подписей оси, выбранный по наибольшему делению. */
-    private static String format(double max) {
-        if (max >= 1e4 || (max > 0 && max < 1e-2)) {
-            return "%.0e";
-        }
-        if (max >= 100) {
-            return "%.0f";
-        }
-        if (max >= 10) {
-            return "%.1f";
-        }
-        return "%.2f";
-    }
-
-    /** Подпись отдельного значения: без лишних знаков. */
     private static String fmt(double v) {
         double a = Math.abs(v);
         if (a >= 1e4 || (a > 0 && a < 1e-2)) {
@@ -275,7 +249,7 @@ public class ErrorView extends JPanel {
     static void legend(Graphics2D g, int[] pen, int right, Color color, String text) {
         int w = 10 + g.getFontMetrics().stringWidth(text);
         if (pen[0] > right - w) {
-            pen[0] = 62;
+            pen[0] = 5;
             pen[1] += 14;
         }
         g.setColor(color);

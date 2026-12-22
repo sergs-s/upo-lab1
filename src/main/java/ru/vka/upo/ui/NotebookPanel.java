@@ -454,7 +454,7 @@ public class NotebookPanel extends javax.swing.JPanel {
             check(it, p);
             ChartView c = new ChartView();
             c.setFont(getFont());
-            c.setAxes(it.getParameter(), q.axisTitle(), it.isLogParameter(), true);
+            c.setAxes(it.getParameter(), q.axisTitle(), it.isLogParameter(), logY);
             fill(c, it, p, q, false);
             out.put(it, c.image(760, 420));
         }

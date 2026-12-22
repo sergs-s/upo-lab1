@@ -54,7 +54,7 @@
           <EmptySpace max="-2" attributes="0"/>
           <Component id="lblWrite" min="-2" max="-2" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
-          <Component id="pnlPictures" max="32767" attributes="0"/>
+          <Component id="pnlPictures" min="216" pref="216" max="32767" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
           <Component id="lblCaption" min="-2" max="-2" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>

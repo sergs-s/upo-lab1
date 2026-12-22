@@ -1,0 +1,188 @@
+package ru.vka.upo.ui;
+
+import java.awt.*;
+import java.awt.event.MouseWheelEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.Arrays;
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import ru.vka.upo.core.Realization;
+import static ru.vka.upo.ui.IntervalScenario.field;
+
+/** Запускается из IntervalScenario. Для снимков указать -Dzoom.shots=папка. */
+final class ZoomCheck {
+    private static int checks;
+    private static int charts;
+
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError("Масштаб, проверка " + (checks + 1));
+        checks++;
+    }
+
+    private static void shot(Component c, String name) throws Exception {
+        BufferedImage image = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        c.printAll(g);
+        g.dispose();
+        String dir = System.getProperty("zoom.shots", "");
+        if (!dir.isEmpty() && name != null) ImageIO.write(image, "png", new File(dir, name + ".png"));
+    }
+
+    private static void wheel(ZoomPanel p, int x, int y, double n, boolean used) {
+        MouseWheelEvent e = new MouseWheelEvent(p, MouseWheelEvent.MOUSE_WHEEL,
+                System.currentTimeMillis(), 0, x, y, x, y, 0, false,
+                MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, (int) n, n);
+        p.dispatchEvent(e);
+        check(e.isConsumed() == used);
+    }
+
+    private static void exercise(ZoomPanel p) throws Exception {
+        shot(p, null);
+        Rectangle r = p.plot;
+        System.out.println(p.getClass().getSimpleName() + " " + p.getSize() + " " + r);
+        check(!r.isEmpty());
+        ZoomPanel.Axis x = p.horizontal, y = p.vertical;
+        int a = r.x + r.width / 3, b = r.y + r.height / 3;
+        wheel(p, a, 1, -1, false);
+        wheel(p, r.x, b, -1, true);
+        check(x.span == 1 && y.span < 1);
+        p.resetZoom();
+        wheel(p, a, r.y + r.height, -1, true);
+        check(x.span < 1 && y.span == 1);
+        p.resetZoom();
+        wheel(p, a, r.y + r.height + 10, -.5, true);
+        check(x.span < 1 && x.span > .8 && y.span == 1);
+        wheel(p, r.x - 10, b, -2, true);
+        check(Math.abs(y.span - .64) < 1e-9);
+        wheel(p, a, b, 100, true);
+        check(x.span == 1 && y.span == 1 && x.start == 0 && y.start == 0);
+        for (int i = 0; i < 5; i++) {
+            JButton button = (JButton) p.getComponent(i);
+            check(button.isVisible() && p.contains(button.getLocation()));
+            button.doClick(0);
+            if (i == 0) check(x.span == .8 && y.span == 1);
+            if (i == 2) check(y.span == .8 && x.span == 1);
+            if (i == 1 || i >= 3) check(x.span == 1 && y.span == 1);
+        }
+        wheel(p, a, b, -100, true);
+        check(x.span == 1.0 / 128 && y.span == x.span);
+        ((JButton) p.getComponent(4)).doClick(0);
+        check(x.span == 1 && y.span == 1);
+        for (int i = 0; i < 3; i++) {
+            a += 3;
+            b += 2;
+            double fx = (a - r.x) / (double) r.width;
+            double fy = 1 - (b - r.y) / (double) r.height;
+            boolean log = p instanceof ChartView && ((ChartView) p).isLogY();
+            double vx = x.value(1, 100, log, fx), vy = y.value(1, 100, log, fy);
+            wheel(p, a, b, -1, true);
+            check(Math.abs(pixel(x, vx, log) - fx) * r.width <= 1);
+            check(Math.abs(pixel(y, vy, log) - fy) * r.height <= 1);
+        }
+    }
+
+    private static double pixel(ZoomPanel.Axis axis, double v, boolean log) {
+        return ((log ? Math.log10(v) / 2 : (v - 1) / 99) - axis.start) / axis.span;
+    }
+
+    private static String tableText(JTable t) {
+        StringBuilder s = new StringBuilder().append(t.getSelectedRow());
+        for (int i = 0; i < t.getRowCount(); i++)
+            for (int j = 0; j < t.getColumnCount(); j++) s.append('|').append(t.getValueAt(i, j));
+        return s.toString();
+    }
+
+    static void results(MainFrame f, Object results, JTable table) throws Exception {
+        FitView fit = (FitView) field(results, "fit");
+        ErrorView errors = (ErrorView) field(results, "errors");
+        Realization data = (Realization) field(results, "lastRealization");
+        double[] noise = data.getMeasured().clone();
+        String before = tableText(table);
+        for (int w : new int[] {1000, 1920}) {
+            f.setSize(w, w == 1000 ? 640 : 1080);
+            f.validate();
+            if (w == 1920) check(fit.horizontal.span < 1 && errors.vertical.span < 1);
+            fit.resetZoom();
+            errors.resetZoom();
+            JViewport viewport = (JViewport) ((Component) results).getParent();
+            viewport.doLayout();
+            ((Container) results).doLayout();
+            viewport.doLayout();
+            f.validate();
+            viewport.setViewPosition(new Point(0, w == 1000 ? 100 : 0));
+            shot(f, null);
+            f.validate();
+            shot(f, "results" + w);
+            if (w == 1000) {
+                int old = viewport.getViewPosition().y;
+                wheel(fit, 140, 2, 1, false);
+                check(viewport.getViewPosition().y > old);
+                viewport.setViewPosition(new Point(0, old));
+            }
+            exercise(fit);
+            check(errors.horizontal.span == 1);
+            exercise(errors);
+            viewport.setViewPosition(new Point(0, w == 1000 ? 100 : 0));
+            shot(f, "zoom" + w);
+            check(data == field(results, "lastRealization") && Arrays.equals(noise, data.getMeasured()));
+            check(before.equals(tableText(table)));
+        }
+        table.setRowSelectionInterval(1, 1);
+        check(fit.horizontal.span == 1 && errors.vertical.span == 1);
+        f.showCard(MainFrame.CARD_INPUT);
+        Object input = field(f, "inputPanel");
+        JSpinner degree = (JSpinner) field(input, "spnDegree");
+        degree.setValue(2);
+        ((JButton) field(input, "btnCompute")).doClick(0);
+        fit.show((Realization) field(results, "lastRealization"), true);
+        exercise(fit);
+        errors.show((ru.vka.upo.core.ErrorProfile) field(errors, "profile"), true);
+        exercise(errors);
+        fit.show(null);
+        errors.showUnavailable("Нет данных");
+        for (ZoomPanel panel : new ZoomPanel[] {fit, errors, new ChartView()}) {
+            panel.setSize(320, 200);
+            shot(panel, null);
+            check(!panel.getComponent(0).isVisible());
+            wheel(panel, 100, 100, -1, false);
+        }
+        f.setSize(1200, 760);
+        f.validate();
+        f.showCard(MainFrame.CARD_INPUT);
+        degree.setValue(0);
+        ((JButton) field(input, "btnCompute")).doClick(0);
+        table.setRowSelectionInterval(0, 0);
+    }
+
+    static void chart(ChartView c, String name) throws Exception {
+        if (c.getWidth() == 0) c.setSize(520, 300);
+        boolean original = c.isLogY();
+        for (boolean log : new boolean[] {true, false}) {
+            c.setLogY(log);
+            check(c.vertical.span == 1 && c.horizontal.span == 1);
+            shot(c, name + log);
+            int[] full = pixels(c);
+            exercise(c);
+            shot(c, name + log + "-zoom");
+            double span = c.horizontal.span;
+            check(Arrays.equals(full, pixels(c)) && span < 1 && span == c.horizontal.span);
+        }
+        c.setLogY(original);
+    }
+
+    private static int[] pixels(ChartView c) {
+        return c.image(760, 420).getRGB(0, 0, 760, 420, null, 0, 760);
+    }
+
+    static void summary(Container container) throws Exception {
+        for (Component child : container.getComponents()) {
+            if (child instanceof ChartView) chart((ChartView) child, "summary" + ++charts);
+            else if (child instanceof Container) summary((Container) child);
+        }
+        if (container instanceof SummaryFrame) {
+            check(charts >= 4);
+            System.out.println("ZoomCheck: " + checks + ", charts: " + charts);
+        }
+    }
+}

@@ -73,7 +73,10 @@ public class MainFrame extends javax.swing.JFrame {
         pnlCards.add(welcomePanel, CARD_WELCOME);
         pnlCards.add(testPanel, CARD_TEST);
         pnlCards.add(inputPanel, CARD_INPUT);
-        pnlCards.add(resultsPanel, CARD_RESULT);
+        javax.swing.JScrollPane resultsScroll = new javax.swing.JScrollPane(resultsPanel);
+        resultsScroll.setBorder(null);
+        resultsScroll.getVerticalScrollBar().setUnitIncrement(24);
+        pnlCards.add(resultsScroll, CARD_RESULT);
         pnlCards.add(notebookPanel, CARD_NOTEBOOK);
         pnlCards.add(teacherPanel, CARD_TEACHER);
 

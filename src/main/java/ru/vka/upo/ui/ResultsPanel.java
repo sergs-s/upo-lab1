@@ -36,7 +36,17 @@ import java.awt.event.MouseEvent;
  * ошибки от параметров режима здесь нет – их обучающийся добывает сам,
  * прогоняя режимы один за другим и занося числа в рабочую тетрадь.
  */
-public class ResultsPanel extends javax.swing.JPanel {
+public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scrollable {
+    @Override public boolean getScrollableTracksViewportWidth() { return true; }
+    @Override public boolean getScrollableTracksViewportHeight() {
+        return getParent() != null && getParent().getHeight() >= getPreferredSize().height;
+    }
+    @Override public java.awt.Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+    @Override public int getScrollableUnitIncrement(java.awt.Rectangle r, int axis, int direction) { return 24; }
+    @Override public int getScrollableBlockIncrement(java.awt.Rectangle r, int axis, int direction) {
+        return Math.max(24, r.height - 24);
+    }
+
 
     private final MainFrame owner;
     private final GeometryView geometry = new GeometryView();
@@ -761,7 +771,7 @@ public class ResultsPanel extends javax.swing.JPanel {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblWrite)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(pnlPictures, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(pnlPictures, 216, 216, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblCaption)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)

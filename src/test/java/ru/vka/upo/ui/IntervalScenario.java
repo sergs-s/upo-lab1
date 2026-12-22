@@ -34,8 +34,9 @@ public final class IntervalScenario {
             Path settings = dir.resolve("settings.properties");
             Files.write(settings, ("test.journal=false\nwindow.fullscreen=false\n"
                     + "notebook.transfer=true\nerror.mode=anchor\n").getBytes(StandardCharsets.UTF_8));
+            String shots = System.getProperty("zoom.shots", "");
             String java = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
-            int code = new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"),
+            int code = new ProcessBuilder(java, "-Dzoom.shots=" + shots, "-cp", System.getProperty("java.class.path"),
                     IntervalScenario.class.getName(), "--isolated").directory(dir.toFile())
                     .inheritIO().start().waitFor();
             Files.deleteIfExists(settings);
@@ -70,7 +71,7 @@ public final class IntervalScenario {
         }
     }
 
-    private static Object field(Object o, String name) throws Exception {
+    static Object field(Object o, String name) throws Exception {
         Field f = o.getClass().getDeclaredField(name);
         f.setAccessible(true);
         return f.get(o);
@@ -110,6 +111,7 @@ public final class IntervalScenario {
         Object results = field(f, "resultsPanel");
         JTable table = (JTable) field(results, "table");
         check(table.isShowing() && table.getRowCount() == 5, "Пять строк");
+        ZoomCheck.results(f, results, table);
         ModeParamsPanel other = new ModeParamsPanel();
         InputData shortInterval = new InputData();
         shortInterval.setInterval(60);
@@ -146,6 +148,7 @@ public final class IntervalScenario {
                 "Общий предел для разных опытов");
         click(notebook, "btnPlot");
         check(label(notebook, "lblCheck").contains("График построен"), "Сверка тетради");
+        ZoomCheck.chart(notebook.getChart(), "notebook");
         page.setSourceRow(5);
         notebook.onShown();
         click(notebook, "btnPlot");
@@ -279,6 +282,7 @@ public final class IntervalScenario {
                 for (Notebook.Item item : Notebook.Item.values()) {
                     check(((List<?>) data.get(item)).size() == 5, "Сводка " + item);
                 }
+                ZoomCheck.summary(w);
                 w.dispose();
                 return;
             }

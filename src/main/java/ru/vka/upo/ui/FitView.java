@@ -1,6 +1,5 @@
 package ru.vka.upo.ui;
 
-import java.util.Locale;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -11,7 +10,7 @@ import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
-import javax.swing.JPanel;
+
 import ru.vka.upo.core.Realization;
 
 /**
@@ -24,11 +23,9 @@ import ru.vka.upo.core.Realization;
  * шуме – составляющая случайная; её видно, если несколько раз сменить
  * реализацию шума.
  */
-public class FitView extends JPanel {
+public class FitView extends ZoomPanel {
 
     private static final Color BG = new Color(0xFF, 0xFF, 0xFF);
-    private static final Color AXIS = new Color(0x88, 0x88, 0x88);
-    private static final Color GRID = new Color(0xEE, 0xEE, 0xEE);
     private static final Color TRUE_CURVE = new Color(0x9E, 0xC3, 0xE0);
     private static final Color POINTS = new Color(0x33, 0x33, 0x33);
     private static final Color FIT_CURVE = new Color(0xC0, 0x39, 0x2B);
@@ -55,7 +52,7 @@ public class FitView extends JPanel {
     public void show(Realization r, boolean speed) {
         this.realization = r;
         this.speed = speed;
-        repaint();
+        resetZoom();
     }
 
     @Override
@@ -68,12 +65,14 @@ public class FitView extends JPanel {
 
         Realization r = realization;
         if (r == null) {
+            inactive();
             g.setColor(Color.GRAY);
             g.drawString("График появится после расчёта", 12, getHeight() / 2);
             g.dispose();
             return;
         }
         if (speed && Double.isNaN(r.speedValue(r.getAnchorTime()))) {
+            inactive();
             g.setColor(Color.GRAY);
             int y = getHeight() / 2 - 8;
             g.drawString("При m = 0 полином дальности", 12, y);
@@ -82,10 +81,10 @@ public class FitView extends JPanel {
             return;
         }
 
-        int left = 62;
+        int left = 71;
         int right = getWidth() - 12;
-        int top = 26;
-        int bottom = getHeight() - 48;
+        int top = 29;
+        int bottom = getHeight() - 53;
 
         double[] t = r.getTime();
         double[] truth = speed ? r.getSpeedTruth() : r.getTruth();
@@ -109,33 +108,17 @@ public class FitView extends JPanel {
         lo -= pad;
         hi += pad;
 
-        // сетка и оси
-        g.setColor(GRID);
-        for (int k = 1; k < 4; k++) {
-            int y = top + (bottom - top) * k / 4;
-            g.draw(new Line2D.Double(left, y, right, y));
-        }
-        g.setColor(AXIS);
-        g.draw(new Line2D.Double(left, top, left, bottom));
-        g.draw(new Line2D.Double(left, bottom, right, bottom));
-
-        g.setColor(Color.DARK_GRAY);
-        // формат подписей скорости – по цене деления, чтобы соседние
-        // подписи различались
-        double tick = (hi - lo) / 4;
-        String spd = tick >= 10 ? "%.0f" : tick >= 1 ? "%.1f" : tick >= 0.1 ? "%.2f" : "%.3f";
-        for (int k = 0; k <= 4; k++) {
-            double v = hi - (hi - lo) * k / 4;
-            int y = top + (bottom - top) * k / 4;
-            g.drawString(speed ? String.format(Locale.ROOT, spd, v)
-                    : String.format(Locale.ROOT, "%.1f", v / 1000.0), 6, y + 4);
-        }
-        g.drawString(speed ? "V, м/с" : "R, км", 6, top - 9);
-        g.drawString(String.format(Locale.ROOT, "%.2f", t0), left - 10, bottom + 15);
-        g.drawString(String.format(Locale.ROOT, "%.2f", t1), right - 26, bottom + 15);
-        g.drawString("t, с", (left + right) / 2, bottom + 15);
-
-        // истинная кривая: считается чаще, чем идут измерения
+        geometry(left, right, top, bottom);
+        double a = horizontal.value(t0, t1, false, 0);
+        t1 = horizontal.value(t0, t1, false, 1);
+        t0 = a;
+        double b = vertical.value(lo, hi, false, 0);
+        hi = vertical.value(lo, hi, false, 1);
+        lo = b;
+        double unit = speed ? 1 : 1000;
+        timeAxes(g, speed ? "V, м/с" : "R, км", t0, t1, lo / unit, hi / unit);
+        java.awt.Shape clip = g.getClip();
+        g.clipRect(left, top, right - left + 1, bottom - top + 1);
         Path2D.Double truePath = new Path2D.Double();
         int steps = Math.max(120, t.length * 3);
         for (int i = 0; i <= steps; i++) {
@@ -185,17 +168,20 @@ public class FitView extends JPanel {
         }
 
         // момент привязки
-        double xa = xOf(r.getAnchorTime(), t0, t1, left, right);
-        g.setColor(ANCHOR);
-        g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
-                10f, new float[] {3f, 3f}, 0f));
-        g.draw(new Line2D.Double(xa, top, xa, bottom));
-        g.setStroke(new BasicStroke(1f));
-        g.drawString("привязка", (float) Math.min(xa + 4, right - 56), (float) (top + 11));
+        if (r.getAnchorTime() >= t0 && r.getAnchorTime() <= t1) {
+            double xa = xOf(r.getAnchorTime(), t0, t1, left, right);
+            g.setColor(ANCHOR);
+            g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                    10f, new float[] {3f, 3f}, 0f));
+            g.draw(new Line2D.Double(xa, top, xa, bottom));
+            g.setStroke(new BasicStroke(1f));
+            g.drawString("привязка", (float) Math.min(xa + 4, right - 56), (float) (top + 11));
+        }
+        g.setClip(clip);
 
         // условные обозначения: сдвигаем по действительной ширине надписей,
         // иначе они наезжают друг на друга
-        int[] pen = {left, bottom + 28};
+        int[] pen = {5, bottom + 33};
         ErrorView.legend(g, pen, right, TRUE_CURVE,
                 speed ? "истинная скорость" : "истинная дальность");
         // при измерении дальности скорость оценивается производной
