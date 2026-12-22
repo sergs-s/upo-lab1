@@ -184,7 +184,7 @@ public class SmoothingFrame extends JFrame {
         JPanel bar = new JPanel(new BorderLayout());
         bar.add(tabs, BorderLayout.WEST);
         flat.setToolTipText("Плоская схема пролёта");
-        spatial.setToolTipText("<html>Пространственная схема пролёта. Карта условная, модели увеличены."
+        spatial.setToolTipText("<html>Пространственная схема пролёта. Модели увеличены."
                 + "<br>Модели Jason-1 и антенны DSN — NASA. Карта — Natural Earth.</html>");
         expand.setToolTipText("Развернуть или свернуть сцену. Клавиша Esc возвращает общий вид");
         bar.add(camera, BorderLayout.EAST);

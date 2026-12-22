@@ -237,6 +237,69 @@ final class Flight3D extends JPanel {
             }
         }
     }
+    /** Видимая измерителю часть сферы орбиты ограничена плоскостью y = entry.y.
+     * Для каждого луча учитываем оба пересечения, включая дальнюю сторону у горизонта. */
+    private void visibilityCap(Graphics2D g, double radius, Vec entry) {
+        Camera c = camera;
+        double rim = hypot(entry.x, entry.z);
+        int w = background.getWidth(), h = background.getHeight();
+        int[] rgb = ((java.awt.image.DataBufferInt) background.getRaster().getDataBuffer()).getData();
+        int left = max(0, (int) (c.cx - rim*c.scale));
+        int right = min(w, (int) ceil(c.cx + rim*c.scale));
+        int top = max(0, (int) (c.cy - radius*c.scale));
+        int bottom = min(h, (int) ceil(c.cy - c.scale*(entry.y*c.up.y - rim*c.eye.y)));
+        for (int j = top; j < bottom; j++) {
+            double v = (c.cy - j) / c.scale;
+            for (int i = left; i < right; i++) {
+                double u = (i - c.cx) / c.scale;
+                double d = radius*radius - u*u - v*v;
+                if (d < 0) continue;
+                double z = sqrt(d);
+                if (v*c.up.y + z*c.eye.y < entry.y) continue;
+                double edge = 1 - z/radius;
+                double alpha = .08 + .43*edge*edge*edge;
+                if (v*c.up.y - z*c.eye.y >= entry.y) alpha += .12;
+                int base = rgb[j*w+i];
+                int red = (int)((base >> 16 & 255)*(1-alpha) + 72*alpha);
+                int green = (int)((base >> 8 & 255)*(1-alpha) + 213*alpha);
+                int blue = (int)((base & 255)*(1-alpha) + 255*alpha);
+                rgb[j*w+i] = red<<16 | green<<8 | blue;
+            }
+        }
+        // Два семейства дуг на самой сфере. Заднюю сторону показываем слабее.
+        Path2D near = new Path2D.Double(), far = new Path2D.Double();
+        for (int line = -3; line <= 3; line++) {
+            double offset = rim*line/4;
+            double span = sqrt(rim*rim - offset*offset);
+            for (int axis = 0; axis < 2; axis++) {
+                Vec previous = null;
+                for (int k = 0; k <= 64; k++) {
+                    double t = span*(k/32.0 - 1);
+                    double y = sqrt(radius*radius - offset*offset - t*t);
+                    Vec p = axis == 0 ? new Vec(offset,y,t) : new Vec(t,y,offset);
+                    if (previous != null) {
+                        Path2D path = c.eye.dot(p) >= 0 ? near : far;
+                        path.moveTo(c.x(previous), c.y(previous));
+                        path.lineTo(c.x(p), c.y(p));
+                    }
+                    previous = p;
+                }
+            }
+        }
+        g.setStroke(new BasicStroke(.9f));
+        g.setColor(new Color(150, 223, 255, 42));
+        g.draw(far);
+        g.setColor(new Color(151, 232, 255, 98));
+        g.draw(near);
+        double rx = rim*c.scale, ry = rx*c.eye.y;
+        double y = c.cy - entry.y*c.up.y*c.scale;
+        g.setColor(new Color(145, 236, 255, 102));
+        g.draw(new Arc2D.Double(c.cx-rx, y-ry, 2*rx, 2*ry, 0, 180, Arc2D.OPEN));
+        g.setColor(new Color(145, 236, 255, 200));
+        g.setStroke(new BasicStroke(1.5f));
+        g.draw(new Arc2D.Double(c.cx-rx, y-ry, 2*rx, 2*ry, 180, 180, Arc2D.OPEN));
+    }
+
     private void orbit(Graphics2D g) {
         Camera c = camera;
         Trajectory.Orbital o = model.getOrbit();
@@ -252,22 +315,7 @@ final class Flight3D extends JPanel {
                 drawing = true;
             } else drawing = false;
         }
-        Path2D sector = (Path2D) arc.clone();
-        sector.lineTo(c.x(STATION),c.y(STATION));
-        sector.closePath();
-        g.setColor(new Color(66, 205, 255, 48));
-        g.fill(sector);
-        // Вход и выход лежат на окружности предельного угла места.
-        Vec entry = position(o, model.getEntry());
-        double radius = hypot(entry.x, entry.z) * c.scale;
-        double dy = radius * sin(elevation);
-        Ellipse2D boundary = new Ellipse2D.Double(c.cx-radius, c.cy-entry.y*c.up.y*c.scale-dy,
-                2*radius, 2*dy);
-        g.setColor(new Color(65, 199, 232, 21));
-        g.fill(boundary);
-        g.setStroke(new BasicStroke(1f));
-        g.setColor(new Color(117, 237, 255, 105));
-        g.draw(boundary);
+        visibilityCap(g, o.getOrbitRadius()/R, position(o, model.getEntry()));
         g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
                 1, new float[]{4,5}, 0));
         g.setColor(new Color(173, 227, 236, 173));
@@ -316,10 +364,6 @@ final class Flight3D extends JPanel {
         String zone = "Угол места ≥ " + (int) SmoothingModel.MIN_ELEVATION_DEG + "°";
         caption(g, info, 10, h-10, Color.WHITE);
         caption(g, zone, w-g.getFontMetrics().stringWidth(zone)-10, h-10, CYAN);
-        if (w > 445) {
-            String note = "Карта условная";
-            caption(g, note, (w-g.getFontMetrics().stringWidth(note))/2, h-10, Color.WHITE);
-        }
     }
 
     private FlightMesh stationMesh, spacecraftMesh;
@@ -366,7 +410,7 @@ final class Flight3D extends JPanel {
         Vec localY = radial.mul(cos(tilt)).plus(normal.mul(sin(tilt)));
         Vec localZ = normal.mul(cos(tilt)).plus(radial.mul(-sin(tilt)));
         if (spacecraftMesh == null) spacecraftMesh = new FlightMesh("jason");
-        double size = max(64, min(228, camera.scale * .215));
+        double size = max(64, min(228, camera.scale * .215)) / 1.5;
         // Вблизи зенита спутник и станция проецируются почти в одну точку.
         double separation = hypot(camera.x(sat)-camera.x(STATION), camera.y(sat)-camera.y(STATION));
         if (separation < antennaSize()) size *= .5 + .5*separation/antennaSize();
