@@ -24,6 +24,30 @@ final class ScreenLayout {
         }
     }
 
+    static void exitButton(JButton button) {
+        button.setToolTipText("Завершить работу с программой");
+        button.setForeground(new Color(0x37474f));
+        button.setIconTextGap(9);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0x9caaad), 1, true),
+                BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+        button.setIcon(new Icon() {
+            public int getIconWidth() { return 22; }
+            public int getIconHeight() { return 22; }
+            public void paintIcon(Component c, Graphics graphics, int x, int y) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.translate(x, y);
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.setColor(c.getForeground());
+                g.drawPolyline(new int[]{10, 2, 2, 10}, new int[]{2, 2, 20, 20}, 4);
+                g.drawLine(8, 11, 20, 11);
+                g.drawPolyline(new int[]{15, 20, 15}, new int[]{6, 11, 16}, 3);
+                g.dispose();
+            }
+        });
+    }
+
     static JPanel page(JPanel body, JButton back, JButton forward) {
         JPanel page = new JPanel(new BorderLayout());
         JPanel bar = new JPanel(new BorderLayout());

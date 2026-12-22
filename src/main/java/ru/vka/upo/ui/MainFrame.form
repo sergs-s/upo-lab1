@@ -27,13 +27,14 @@
         <Group type="102" attributes="0">
           <EmptySpace max="-2" attributes="0"/>
           <Group type="103" groupAlignment="0" attributes="0">
-            <Group type="102" alignment="0" attributes="0">
-              <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
-              <Component id="btnExit" min="-2" max="-2" attributes="0"/>
-            </Group>
             <Component id="lblTitle" alignment="0" max="32767" attributes="0"/>
             <Component id="pnlCards" alignment="0" max="32767" attributes="0"/>
-            <Component id="lblStatus" alignment="0" max="32767" attributes="0"/>
+            <Group type="102" alignment="0" attributes="0">
+              <Component id="lblStatus" min="0" max="32767" attributes="0"/>
+              <EmptySpace type="unrelated" max="-2" attributes="0"/>
+              <Component id="btnExit" min="-2" max="-2" attributes="0"/>
+              <EmptySpace min="10" pref="10" max="10" attributes="0"/>
+            </Group>
           </Group>
           <EmptySpace max="-2" attributes="0"/>
         </Group>
@@ -43,15 +44,14 @@
       <Group type="103" groupAlignment="0" attributes="0">
         <Group type="102" attributes="0">
           <EmptySpace max="-2" attributes="0"/>
-          <Group type="103" groupAlignment="3" attributes="0">
-            <Component id="btnExit" alignment="3" min="-2" max="-2" attributes="0"/>
-          </Group>
-          <EmptySpace max="-2" attributes="0"/>
           <Component id="lblTitle" min="-2" max="-2" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
           <Component id="pnlCards" max="32767" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
-          <Component id="lblStatus" min="-2" max="-2" attributes="0"/>
+          <Group type="103" groupAlignment="2" attributes="0">
+            <Component id="lblStatus" alignment="2" min="-2" max="-2" attributes="0"/>
+            <Component id="btnExit" alignment="2" min="-2" max="-2" attributes="0"/>
+          </Group>
           <EmptySpace max="-2" attributes="0"/>
         </Group>
       </Group>
