@@ -84,7 +84,7 @@ public class FitView extends ZoomPanel {
         int left = 71;
         int right = getWidth() - 12;
         int top = 29;
-        int bottom = getHeight() - 53;
+        int bottom = getHeight() - 68;
 
         double[] t = r.getTime();
         double[] truth = speed ? r.getSpeedTruth() : r.getTruth();
@@ -181,7 +181,7 @@ public class FitView extends ZoomPanel {
 
         // условные обозначения: сдвигаем по действительной ширине надписей,
         // иначе они наезжают друг на друга
-        int[] pen = {5, bottom + 33};
+        int[] pen = {5, bottom + 48};
         ErrorView.legend(g, pen, right, TRUE_CURVE,
                 speed ? "истинная скорость" : "истинная дальность");
         // при измерении дальности скорость оценивается производной

@@ -102,7 +102,7 @@ public class ErrorView extends ZoomPanel {
         int left = 71;
         int right = getWidth() - 12;
         int top = 42;
-        int bottom = getHeight() - 53;
+        int bottom = getHeight() - 68;
 
         double t0 = p.getWindowStart();
         double t1 = Math.max(p.getWindowEnd(), t0 + 1e-9);
@@ -212,7 +212,7 @@ public class ErrorView extends ZoomPanel {
         g.setClip(clip);
 
         // условные обозначения
-        int[] pen = {5, bottom + 33};
+        int[] pen = {5, bottom + 48};
         legend(g, pen, right, CURVE, "Δ(t) – динамическая");
         legend(g, pen, right, BAND_EDGE, "±σ(t) – случайная");
         g.dispose();

@@ -80,9 +80,9 @@ abstract class ZoomPanel extends JPanel {
         plot.setBounds(left, top, right - left, bottom - top);
         yp.setBounds(2, 1, 23, 20);
         ym.setBounds(26, 1, 23, 20);
-        reset.setBounds(getWidth() - 57, 1, 55, 20);
-        xp.setBounds(2, bottom + 6, 23, 20);
-        xm.setBounds(26, bottom + 6, 23, 20);
+        reset.setBounds(2, bottom + 6, 55, 20);
+        xp.setBounds(right - 47, bottom + 19, 23, 20);
+        xm.setBounds(right - 23, bottom + 19, 23, 20);
         for (Component b : getComponents()) b.setVisible(true);
     }
 

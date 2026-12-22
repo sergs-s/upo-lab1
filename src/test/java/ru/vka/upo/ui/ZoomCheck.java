@@ -42,6 +42,11 @@ final class ZoomCheck {
         Rectangle r = p.plot;
         System.out.println(p.getClass().getSimpleName() + " " + p.getSize() + " " + r);
         check(!r.isEmpty());
+        check(p.getComponent(4).getBounds().getMaxX() < r.x && p.getComponent(4).getY() > r.getMaxY());
+        for (int i = 0; i < 2; i++) {
+            check(p.getComponent(i).getX() > r.getCenterX() && p.getComponent(i).getY() > r.getMaxY());
+            check(p.getComponent(i + 2).getX() < r.x && p.getComponent(i + 2).getY() < r.y);
+        }
         ZoomPanel.Axis x = p.horizontal, y = p.vertical;
         int a = r.x + r.width / 3, b = r.y + r.height / 3;
         wheel(p, a, 1, -1, false);
