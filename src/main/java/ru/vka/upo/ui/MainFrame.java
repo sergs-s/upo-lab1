@@ -45,14 +45,15 @@ public class MainFrame extends javax.swing.JFrame {
 
     private Dimension normalSize;
 
-    // Сохранённый размер задан в физических пикселях, исходный — в единицах Swing.
+    // Оба размера заданы в физических пикселях. Масштаб применяем ровно один раз.
     private static int windowDimension(String key, double scale, int fallback) {
+        int pixels;
         try {
-            int n = Integer.parseInt(Settings.get(key, ""));
-            return n > 0 ? (int) Math.round(n / scale) : fallback;
+            pixels = Integer.parseInt(Settings.get(key, ""));
         } catch (NumberFormatException e) {
-            return fallback;
+            pixels = fallback;
         }
+        return (int) Math.round((pixels > 0 ? pixels : fallback) / scale);
     }
 
     private void rememberSize() {
@@ -69,10 +70,10 @@ public class MainFrame extends javax.swing.JFrame {
         int w = area.width - insets.left - insets.right;
         int h = area.height - insets.top - insets.bottom;
         java.awt.geom.AffineTransform scale = config.getDefaultTransform();
-        int width = windowDimension("window.width", scale.getScaleX(), 1400);
-        int height = windowDimension("window.height", scale.getScaleY(), 810);
-        setMinimumSize(new Dimension(Math.min(w, 1000), Math.min(h, 640)));
-        setSize(Math.min(w, Math.max(1000, width)), Math.min(h, Math.max(640, height)));
+        int width = windowDimension("window.width", scale.getScaleX(), 1232);
+        int height = windowDimension("window.height", scale.getScaleY(), 816);
+        setMinimumSize(new Dimension(Math.min(w, 980), Math.min(h, 640)));
+        setSize(Math.min(w, Math.max(980, width)), Math.min(h, Math.max(640, height)));
         setLocation(area.x + insets.left + (w - getWidth()) / 2,
                 area.y + insets.top + (h - getHeight()) / 2);
         rememberSize();

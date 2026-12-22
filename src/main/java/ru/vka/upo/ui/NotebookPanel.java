@@ -81,47 +81,54 @@ public class NotebookPanel extends javax.swing.JPanel {
         removeAll();
         setLayout(new BorderLayout(0, 4));
         setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
+        ScreenLayout.toolbar(pnlTableButtons);
+        ScreenLayout.toolbar(pnlChartButtons);
         for (AbstractButton button : new AbstractButton[]{btnClear, btnQuantity, btnScale,
                 btnPlot, btnTask, btnHelp, btnReport}) {
             ScreenLayout.fitCaption(button);
         }
 
-        JPanel settings = new JPanel(new BorderLayout());
-        JPanel item = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        JPanel settings = ScreenLayout.parameters();
+        JPanel item = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0));
+        item.setOpaque(false);
         item.add(lblItem);
         item.add(cmbItem);
-        JPanel source = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        JPanel source = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
+        source.setOpaque(false);
         source.add(lblDegree);
         source.add(spnDegree);
         source.add(lblSource);
         source.add(spnSourceRow);
         settings.add(item, BorderLayout.WEST);
         settings.add(source, BorderLayout.EAST);
+        lblFixed.setBorder(BorderFactory.createEmptyBorder(0, 3, 0, 3));
         settings.add(lblFixed, BorderLayout.SOUTH);
         add(settings, BorderLayout.NORTH);
 
         JPanel views = new JPanel(new GridLayout(1, 2, 6, 0));
         views.setMinimumSize(new Dimension(0, 180));
-        views.add(ScreenLayout.figure(scrTable, new JLabel("Данные из таблицы результатов")));
-        views.add(ScreenLayout.figure(pnlChart, new JLabel("График по вашим числам")));
+        JPanel numbers = ScreenLayout.figure(scrTable, new JLabel("Данные из таблицы результатов"));
+        JPanel graph = ScreenLayout.figure(pnlChart, new JLabel("График по вашим числам"));
+        numbers.add(pnlTableButtons, BorderLayout.SOUTH);
+        graph.add(pnlChartButtons, BorderLayout.SOUTH);
+        views.add(numbers);
+        views.add(graph);
         add(views, BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new BorderLayout());
-        pnlTableButtons.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        pnlChartButtons.setLayout(new FlowLayout(FlowLayout.RIGHT, 5, 0));
-        actions.add(pnlTableButtons, BorderLayout.WEST);
-        actions.add(pnlChartButtons, BorderLayout.EAST);
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
         tools.add(btnTask);
         tools.add(btnHelp);
         tools.add(btnReport);
         lblCheck.setMinimumSize(new Dimension(0, 0));
-        lblCheck.addPropertyChangeListener("text", e -> lblCheck.setToolTipText(lblCheck.getText()));
+        lblCheck.addPropertyChangeListener("text", e -> {
+            lblCheck.setToolTipText(lblCheck.getText());
+            lblCheck.setVisible(!lblCheck.getText().trim().isEmpty());
+        });
         JPanel footer = new JPanel(new BorderLayout());
+        lblCheck.setVisible(!lblCheck.getText().trim().isEmpty());
         footer.add(lblCheck, BorderLayout.NORTH);
         footer.add(tools, BorderLayout.SOUTH);
         JPanel notes = new JPanel(new BorderLayout(0, 4));
-        notes.add(actions, BorderLayout.NORTH);
         notes.add(ScreenLayout.figure(scrConclusion, new JLabel("Вывод по пункту")), BorderLayout.CENTER);
         notes.add(footer, BorderLayout.SOUTH);
         add(notes, BorderLayout.SOUTH);
@@ -745,11 +752,11 @@ public class NotebookPanel extends javax.swing.JPanel {
         scrTable = new javax.swing.JScrollPane();
         pnlTableButtons = new javax.swing.JPanel();
         btnClear = new javax.swing.JButton();
+        btnPlot = new javax.swing.JButton();
         pnlChart = new javax.swing.JPanel();
         pnlChartButtons = new javax.swing.JPanel();
-        btnQuantity = new javax.swing.JToggleButton();
         btnScale = new javax.swing.JToggleButton();
-        btnPlot = new javax.swing.JButton();
+        btnQuantity = new javax.swing.JToggleButton();
         scrConclusion = new javax.swing.JScrollPane();
         txtConclusion = new javax.swing.JTextArea();
         lblCheck = new javax.swing.JLabel();
@@ -758,7 +765,7 @@ public class NotebookPanel extends javax.swing.JPanel {
         btnTask = new javax.swing.JButton();
         btnReport = new javax.swing.JButton();
 
-        lblItem.setText("Пункт задания");
+        lblItem.setText("Пункт");
 
         cmbItem.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -772,6 +779,8 @@ public class NotebookPanel extends javax.swing.JPanel {
 
         lblDegree.setText("Степень m из п. а");
 
+        pnlTableButtons.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 3));
+
         btnClear.setText("Стереть числа пункта");
         btnClear.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -779,18 +788,16 @@ public class NotebookPanel extends javax.swing.JPanel {
             }
         });
 
-        javax.swing.GroupLayout pnlTableButtonsLayout = new javax.swing.GroupLayout(pnlTableButtons);
-        pnlTableButtons.setLayout(pnlTableButtonsLayout);
-        pnlTableButtonsLayout.setHorizontalGroup(
-            pnlTableButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(pnlTableButtonsLayout.createSequentialGroup()
-                .addComponent(btnClear, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(0, 0, Short.MAX_VALUE))
-        );
-        pnlTableButtonsLayout.setVerticalGroup(
-            pnlTableButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(btnClear, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-        );
+        pnlTableButtons.add(btnClear);
+
+        btnPlot.setText("Построить график");
+        btnPlot.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnPlotActionPerformed(evt);
+            }
+        });
+
+        pnlTableButtons.add(btnPlot);
 
         javax.swing.GroupLayout pnlChartLayout = new javax.swing.GroupLayout(pnlChart);
         pnlChart.setLayout(pnlChartLayout);
@@ -803,14 +810,7 @@ public class NotebookPanel extends javax.swing.JPanel {
             .addGap(0, 280, Short.MAX_VALUE)
         );
 
-        btnQuantity.setText("ошибки скорости");
-        btnQuantity.setToolTipText("Переключить график: ошибки дальности / ошибки скорости");
-        btnQuantity.setFocusable(false);
-        btnQuantity.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnQuantityActionPerformed(evt);
-            }
-        });
+        pnlChartButtons.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 3));
 
         btnScale.setText("линейный масштаб");
         btnScale.setToolTipText("Переключить масштаб оси ошибок: логарифмический / линейный");
@@ -821,32 +821,18 @@ public class NotebookPanel extends javax.swing.JPanel {
             }
         });
 
-        btnPlot.setText("Построить график");
-        btnPlot.addActionListener(new java.awt.event.ActionListener() {
+        pnlChartButtons.add(btnScale);
+
+        btnQuantity.setText("ошибки скорости");
+        btnQuantity.setToolTipText("Переключить график: ошибки дальности / ошибки скорости");
+        btnQuantity.setFocusable(false);
+        btnQuantity.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnPlotActionPerformed(evt);
+                btnQuantityActionPerformed(evt);
             }
         });
 
-        javax.swing.GroupLayout pnlChartButtonsLayout = new javax.swing.GroupLayout(pnlChartButtons);
-        pnlChartButtons.setLayout(pnlChartButtonsLayout);
-        pnlChartButtonsLayout.setHorizontalGroup(
-            pnlChartButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(pnlChartButtonsLayout.createSequentialGroup()
-                .addGap(0, 0, Short.MAX_VALUE)
-                .addComponent(btnQuantity, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(btnScale, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(btnPlot, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-        );
-        pnlChartButtonsLayout.setVerticalGroup(
-            pnlChartButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(pnlChartButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                .addComponent(btnQuantity)
-                .addComponent(btnScale)
-                .addComponent(btnPlot))
-        );
+        pnlChartButtons.add(btnQuantity);
 
         txtConclusion.setLineWrap(true);
         txtConclusion.setWrapStyleWord(true);

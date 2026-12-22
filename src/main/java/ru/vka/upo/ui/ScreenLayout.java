@@ -42,18 +42,46 @@ final class ScreenLayout {
         });
     }
 
+    static JPanel parameters() {
+        JPanel panel = new JPanel(new BorderLayout(0, 2));
+        panel.setBackground(new Color(0xf5f8fa));
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xb9c8d1)),
+                BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        return panel;
+    }
+
+    static void toolbar(JPanel panel) {
+        panel.setBackground(new Color(0xf5f8fa));
+        panel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xb9c8d1)));
+        for (Component c : panel.getComponents()) {
+            if (c instanceof AbstractButton) {
+                ((AbstractButton) c).setMargin(new Insets(2, 5, 2, 5));
+            }
+        }
+    }
+
     static JPanel figure(JComponent view, JLabel heading) {
+        return figure(view, heading, null);
+    }
+
+    static JPanel figure(JComponent view, JLabel heading, JPanel actions) {
         JPanel panel = new JPanel(new BorderLayout());
         java.awt.Color rule = new java.awt.Color(0xb9c8d1);
         panel.setBorder(BorderFactory.createLineBorder(rule));
-        heading.setOpaque(true);
-        heading.setBackground(new java.awt.Color(0xeaf0f4));
+        JPanel title = new JPanel(new BorderLayout());
+        title.setBackground(new Color(0xeaf0f4));
         heading.setForeground(new java.awt.Color(0x203b4d));
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 16f));
-        heading.setBorder(BorderFactory.createCompoundBorder(
+        title.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, rule),
                 BorderFactory.createEmptyBorder(4, 10, 4, 10)));
-        panel.add(heading, BorderLayout.NORTH);
+        title.add(heading, BorderLayout.CENTER);
+        if (actions != null) {
+            actions.setOpaque(false);
+            title.add(actions, BorderLayout.EAST);
+        }
+        panel.add(title, BorderLayout.NORTH);
         panel.add(view, BorderLayout.CENTER);
         return panel;
     }

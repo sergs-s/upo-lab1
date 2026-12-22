@@ -80,8 +80,36 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         customize();
     }
 
+    private final javax.swing.JLabel tableHeading = new javax.swing.JLabel();
+
     javax.swing.JPanel screen() {
-        return ScreenLayout.page(this, btnBack, btnNotebook);
+        javax.swing.JPanel screen = ScreenLayout.page(this, btnBack, btnNotebook);
+        removeAll();
+        setLayout(new BorderLayout(0, 4));
+        setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
+        javax.swing.JPanel top = new javax.swing.JPanel(new BorderLayout(0, 4));
+        javax.swing.JPanel mode = ScreenLayout.parameters();
+        mode.add(lblMode, BorderLayout.CENTER);
+        top.add(mode, BorderLayout.NORTH);
+        scrTable.setBorder(BorderFactory.createEmptyBorder());
+        scrTable.getViewport().setBackground(java.awt.Color.WHITE);
+        top.add(ScreenLayout.figure(scrTable, tableHeading, pnlModeButtons), BorderLayout.CENTER);
+        javax.swing.JPanel hint = new javax.swing.JPanel(new BorderLayout());
+        hint.add(lblWrite, BorderLayout.CENTER);
+        hint.add(pictureBar, BorderLayout.EAST);
+        top.add(hint, BorderLayout.SOUTH);
+        add(top, BorderLayout.NORTH);
+        add(pnlPictures, BorderLayout.CENTER);
+        javax.swing.JPanel tools = new javax.swing.JPanel(
+                new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 3, 0));
+        tools.add(btnTask);
+        tools.add(btnHelp);
+        add(tools, BorderLayout.SOUTH);
+        for (javax.swing.AbstractButton button : new javax.swing.AbstractButton[]{
+                btnPictureSpeed, btnModeParams, btnErrors, btnTask, btnHelp}) {
+            ScreenLayout.fitCaption(button);
+        }
+        return screen;
     }
 
     private void customize() {
@@ -125,7 +153,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         }
         lblWrite.setText(writeHint(InputData.Measured.RANGE));
 
-        javax.swing.JPanel pictures = new javax.swing.JPanel(new GridLayout(1, 2));
+        javax.swing.JPanel pictures = new javax.swing.JPanel(new GridLayout(1, 2, 6, 0));
         btnPictureSpeed.setFocusable(false);
         btnPictureSpeed.setToolTipText("Показать на рисунках дальность или радиальную скорость");
         btnPictureSpeed.addActionListener(new java.awt.event.ActionListener() {
@@ -136,11 +164,12 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
                 render();
             }
         });
+        pictureBar.setOpaque(false);
         pictureBar.add(btnPictureSpeed);
         pictureBar.setVisible(false);
         pnlPictures.setLayout(new BorderLayout());
         pnlModeButtons.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 0));
-        pnlModeButtons.add(pictureBar, 0);
+
         addHierarchyListener(e -> {
             if (!isShowing() && errorDialog != null) errorDialog.setVisible(false);
         });
@@ -167,9 +196,8 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         } else {
             what = "значения ERD, ERS и ER";
         }
-        return "<html><b>В рабочую тетрадь выпишите " + what + " из первой строки "
-                + "таблицы.</b> Остальные строки показывают, как ошибки меняются "
-                + "по интервалу измерений.</html>";
+        return "<html>В тетрадь выпишите " + what
+                + " из <b>первой строки</b> таблицы.</html>";
     }
 
     /** Заголовки чертежа для наземного и бортового измерителя. */
@@ -251,9 +279,12 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         boolean valid = Validation.isComputable(Validation.check(data));
         model.setRows(valid ? processor.table() : java.util.Collections.<ErrorRow>emptyList());
         int count = model.getRowCount();
-        scrTable.setBorder(BorderFactory.createTitledBorder(
+        int rowsHeight = Math.max(1, count) * table.getRowHeight();
+        scrTable.setPreferredSize(new java.awt.Dimension(0,
+                table.getTableHeader().getPreferredSize().height + rowsHeight));
+        tableHeading.setText(
                 "Ошибки оценивания. Выборок: " + count
-                + (processor.getMode() == Processor.Mode.LEGACY ? " (прежняя программа)" : "")));
+                + (processor.getMode() == Processor.Mode.LEGACY ? " (прежняя программа)" : ""));
         lblMode.setText(describe(data));
         lblWrite.setText(count == 0 ? "" : writeHint(data.getMeasured()));
         pnlPictures.setVisible(count > 0);
@@ -316,7 +347,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         boolean both = data.getMeasured() == InputData.Measured.BOTH;
         if (pictureBar.isVisible() != both) {
             pictureBar.setVisible(both);
-            pnlModeButtons.revalidate();
+            revalidate();
         }
         boolean speed = showsSpeed();
         geometryHeading.setText(data.getMeasurer() == InputData.Measurer.AIRBORNE
