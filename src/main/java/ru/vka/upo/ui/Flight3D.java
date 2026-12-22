@@ -96,7 +96,7 @@ final class Flight3D extends JPanel {
 
     /** Результаты показывают момент привязки, без таймера и новой реализации шума. */
     void showResult(InputData input, Trajectory.Orbital trajectory, double anchorTime) {
-        if (orbit != trajectory || airborne != (data.getMeasurer() == InputData.Measurer.AIRBORNE)) background = null;
+        if (orbit != trajectory || airborne != (input.getMeasurer() == InputData.Measurer.AIRBORNE)) background = null;
         orbit = trajectory;
         data = input;
         airborne = data.getMeasurer() == InputData.Measurer.AIRBORNE;
@@ -188,12 +188,7 @@ final class Flight3D extends JPanel {
         for (int n = SmoothingModel.SEGMENT; n <= shown; n += SmoothingModel.SEGMENT) {
             camera.line(g, camera.pivot, position(orbit, model.time(n - 1)));
         }
-        // После последней вспышки не перекрываем штриховую границу сплошным лучом.
-        if (flash || shown < SmoothingModel.COUNT) {
-            g.setStroke(new BasicStroke(flash ? 3f : 1.7f));
-            g.setColor(flash ? new Color(0xff705e) : GOLD);
-            camera.line(g, camera.pivot, sat);
-        }
+        Link link = new Link(camera, sat, time);
         g.setColor(GOLD);
         for (int i = 0; i < shown; i++) {
             Vec p = position(orbit, model.time(i));
@@ -206,9 +201,19 @@ final class Flight3D extends JPanel {
             g.draw(new Ellipse2D.Double(x-9, y-9, 18, 18));
             caption(g, "Объект", (int)x-25, (int)y+24, Color.WHITE);
         } else {
-            antenna(g, sat);
+            antenna(g, sat, link.direction);
         }
-        if (camera.visible(sat)) satellite(g, sat);
+        if (camera.visible(sat)) {
+            if (spacecraftMesh == null) spacecraftMesh = new FlightMesh("jason");
+            spacecraftMesh.draw(g, camera.x(sat), camera.y(sat), link.size,
+                    camera.right, camera.up, camera.eye, link.axes);
+            // После последней вспышки оставляем только границы участков.
+            if (flash || shown < SmoothingModel.COUNT) {
+                g.setStroke(new BasicStroke(flash ? 3f : 1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.setColor(flash ? new Color(0xff705e) : GOLD);
+                camera.line(g, link.ground, link.onboard);
+            }
+        }
         overlay(g, w, h);
         g.dispose();
     }
@@ -470,11 +475,10 @@ final class Flight3D extends JPanel {
 
     private FlightMesh stationMesh, spacecraftMesh;
 
-    private void antenna(Graphics2D g, Vec sat) {
+    private void antenna(Graphics2D g, Vec sat, Vec direction) {
         Camera c = camera;
         double x = c.x(STATION), y = c.y(STATION);
         double size = c.dishSize;
-        Vec direction = sat.plus(STATION.mul(-1)).unit();
         double horizontal = hypot(direction.x, direction.z);
         Vec forward = horizontal < 1e-10 ? new Vec(1,0,0)
                 : new Vec(direction.x/horizontal, 0, direction.z/horizontal);
@@ -495,22 +499,33 @@ final class Flight3D extends JPanel {
         }
     }
 
-    private void satellite(Graphics2D g, Vec sat) {
-        Trajectory.Orbital o = orbit;
-        double b = o.minCentralAngle();
-        Vec radial = sat.unit();
-        Vec normal = new Vec(0, sin(b), cos(b));
-        double a = o.angularRate() * (time - o.closestApproachTime());
-        Vec tangent = new Vec(cos(a), -sin(a)*cos(b), sin(a)*sin(b));
-        double tilt = -1.11;
-        Vec localY = radial.mul(cos(tilt)).plus(normal.mul(sin(tilt)));
-        Vec localZ = normal.mul(cos(tilt)).plus(radial.mul(-sin(tilt)));
-        if (spacecraftMesh == null) spacecraftMesh = new FlightMesh("jason");
-        double size = max(54, min(228, camera.scale * min(.215, 2.2*(camera.radius-1)))) / 1.5;
-        // Вблизи зенита спутник и станция проецируются почти в одну точку.
-        double separation = hypot(camera.x(sat)-camera.x(STATION), camera.y(sat)-camera.y(STATION));
-        if (separation < camera.dishSize) size *= .5 + .5*separation/camera.dishSize;
-        spacecraftMesh.draw(g, camera.x(sat), camera.y(sat), size, camera.right, camera.up, camera.eye,
-                new Vec[]{tangent, localY, localZ});
+    /** Геометрия увеличенных моделей для рисунка. Не участвует в расчёте дальности. */
+    final class Link {
+        final double size;
+        final Vec[] axes;
+        final Vec ground, onboard, direction;
+
+        Link(Camera c, Vec sat, double time) {
+            Trajectory.Orbital o = orbit;
+            double b = o.minCentralAngle();
+            Vec radial = sat.unit();
+            Vec normal = new Vec(0, sin(b), cos(b));
+            double a = o.angularRate() * (time - o.closestApproachTime());
+            Vec tangent = new Vec(cos(a), -sin(a)*cos(b), sin(a)*sin(b));
+            double tilt = -1.11;
+            Vec localY = radial.mul(cos(tilt)).plus(normal.mul(sin(tilt)));
+            Vec localZ = normal.mul(cos(tilt)).plus(radial.mul(-sin(tilt)));
+            double fullSize = max(54, min(228, c.scale * min(.215, 2.2*(c.radius-1)))) / 1.5;
+            // Вблизи зенита спутник и станция проецируются почти в одну точку.
+            double separation = hypot(c.x(sat)-c.x(STATION), c.y(sat)-c.y(STATION));
+            size = fullSize * (.5 + .5 * min(1, separation/c.dishSize));
+            axes = new Vec[]{tangent, localY, localZ};
+            // Центр антенны Jason-1 в локальных координатах сетки КА.
+            onboard = sat.plus(localY.mul(.05953 * size / c.scale))
+                    .plus(localZ.mul(-.11863 * size / c.scale));
+            direction = onboard.plus(c.pivot.mul(-1)).unit();
+            // Условный фазовый центр DSN на оси у торца облучателя.
+            ground = airborne ? STATION : c.pivot.plus(direction.mul(.3299 * c.dishSize / c.scale));
+        }
     }
 }

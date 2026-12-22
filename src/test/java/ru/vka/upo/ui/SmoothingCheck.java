@@ -288,7 +288,18 @@ public final class SmoothingCheck {
         Flight3D.Vec entry = Flight3D.position(m.getOrbit(), m.getEntry());
         double worst = 0;
         for (int i = 0; i < SmoothingModel.COUNT; i++) {
-            Flight3D.Vec foot = Flight3D.position(m.getOrbit(), m.time(i)).unit();
+            Flight3D.Vec sat = Flight3D.position(m.getOrbit(), m.time(i));
+            Flight3D.Link link = scene.new Link(c, sat, m.time(i));
+            Flight3D.Vec offset = link.onboard.plus(sat.mul(-1)).mul(c.scale / link.size);
+            Flight3D.Vec feed = link.ground.plus(c.pivot.mul(-1)).mul(c.scale / c.dishSize);
+            if (Math.abs(offset.dot(link.axes[0])) > 1e-8
+                    || Math.abs(offset.dot(link.axes[1]) - .05953) > 1e-8
+                    || Math.abs(offset.dot(link.axes[2]) + .11863) > 1e-8
+                    || Math.abs(feed.dot(link.direction) - .3299) > 1e-8
+                    || !(link.onboard.plus(link.ground.mul(-1)).unit().dot(link.direction) > .99999999)) {
+                throw new AssertionError("Привязка линии связи к антеннам, измерение " + i);
+            }
+            Flight3D.Vec foot = sat.unit();
             Flight3D.Vec rim = Flight3D.groundBoundary(entry, 2*Math.PI*i/SmoothingModel.COUNT);
             for (Flight3D.Vec p : new Flight3D.Vec[]{Flight3D.STATION, foot, rim}) {
                 if (!c.visible(p)) continue;
