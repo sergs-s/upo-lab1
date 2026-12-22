@@ -156,7 +156,7 @@ public class NotebookPanel extends javax.swing.JPanel {
         pnlChart.add(chart, BorderLayout.CENTER);
         scrConclusion.setBorder(BorderFactory.createEmptyBorder());
         txtConclusion.setMargin(new java.awt.Insets(3, 6, 3, 6));
-        txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
+        txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
 
         spnDegree.setModel(new SpinnerNumberModel(2, 0, 12, 1));
         lblDegree.setToolTipText("Степень полинома, при которой в пункте а "
