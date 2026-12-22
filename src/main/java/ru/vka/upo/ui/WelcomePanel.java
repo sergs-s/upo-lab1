@@ -23,7 +23,7 @@ public class WelcomePanel extends javax.swing.JPanel {
     }
 
     private void customize() {
-        txtWelcome.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
+        txtWelcome.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         txtWelcome.setOpaque(false);
         txtWelcome.setText(buildText());
         txtWelcome.setCaretPosition(0);
