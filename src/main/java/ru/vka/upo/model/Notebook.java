@@ -528,7 +528,7 @@ public class Notebook {
 
         private final List<Line> lines = new ArrayList<>();
         private String conclusion = "";
-        /** Номер строки таблицы результатов, из которой берутся числа. */
+        /** Номер источника в прежних записях журнала. На сверку не влияет. */
         private int sourceRow = 1;
 
         public List<Line> getLines() {
@@ -552,32 +552,17 @@ public class Notebook {
             return false;
         }
 
-        /** Номер источника общий для пункта. Он должен существовать в каждом опыте. */
-        public int availableRows(InputData base, Item item, int chosen) {
-            int available = Integer.MAX_VALUE;
+        /** Для сверки нужна первая выборка каждого заполненного опыта. */
+        public String sourceIssue(InputData base, Item item, int chosen) {
             for (Line line : lines) {
-                if (line.hasAnyNumber()) {
-                    InputData d = line.hasMode() ? line.toInputData(base)
-                            : item.apply(base, line.getParameter(), chosen);
-                    available = Math.min(available,
-                            ru.vka.upo.core.Processor.rowCount(d, Settings.errorMode()));
+                if (!line.hasAnyNumber()) continue;
+                InputData d = line.hasMode() ? line.toInputData(base)
+                        : item.apply(base, line.getParameter(), chosen);
+                if (ru.vka.upo.core.Processor.rowCount(d, Settings.errorMode()) < 1) {
+                    return "Пункт " + item.getLetter() + ": для одного из опытов нет допустимых выборок.";
                 }
             }
-            return available == Integer.MAX_VALUE
-                    ? ru.vka.upo.core.Processor.rowCount(base, Settings.errorMode()) : available;
-        }
-
-        public String sourceIssue(InputData base, Item item, int chosen) {
-            if (!hasEntries()) {
-                return null;
-            }
-            int count = availableRows(base, item, chosen);
-            if (sourceRow >= 1 && sourceRow <= count) {
-                return null;
-            }
-            String prefix = "Пункт " + item.getLetter() + ": ";
-            return prefix + (count == 0 ? "для одного из опытов нет допустимых выборок."
-                    : "строка " + sourceRow + " есть не во всех опытах. Доступны номера от 1 до " + count + ".");
+            return null;
         }
 
         public int getSourceRow() {

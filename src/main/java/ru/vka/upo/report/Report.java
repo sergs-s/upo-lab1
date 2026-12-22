@@ -102,9 +102,7 @@ public final class Report {
             Notebook.Page page = notebook.page(item);
             doc.heading(number + ". Пункт " + item.getLetter() + ": влияние параметра "
                     + item.getParameter() + " (" + item.getParameterTitle() + ")", 2);
-            doc.paragraph("Условия: " + page.conditions(item, chosen, measured)
-                    + ". Числа сняты из строки " + page.getSourceRow()
-                    + " таблицы результатов.");
+            doc.paragraph("Условия: " + page.conditions(item, chosen, measured) + ".");
 
             for (Notebook.Quantity q : quantities) {
                 List<String[]> table = new ArrayList<>();

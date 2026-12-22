@@ -93,14 +93,12 @@ public class NotebookPanel extends javax.swing.JPanel {
         item.setOpaque(false);
         item.add(lblItem);
         item.add(cmbItem);
-        JPanel source = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
-        source.setOpaque(false);
-        source.add(lblDegree);
-        source.add(spnDegree);
-        source.add(lblSource);
-        source.add(spnSourceRow);
+        JPanel degree = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
+        degree.setOpaque(false);
+        degree.add(lblDegree);
+        degree.add(spnDegree);
         settings.add(item, BorderLayout.WEST);
-        settings.add(source, BorderLayout.EAST);
+        settings.add(degree, BorderLayout.EAST);
         lblFixed.setBorder(BorderFactory.createEmptyBorder(0, 3, 0, 3));
         settings.add(lblFixed, BorderLayout.SOUTH);
         add(settings, BorderLayout.NORTH);
@@ -237,11 +235,6 @@ public class NotebookPanel extends javax.swing.JPanel {
         lblDegree.setToolTipText("Степень полинома, при которой в пункте а "
                 + "полная ошибка оценивания " + choice.getGenitive() + " "
                 + choice.getTotalName() + " оказалась наименьшей");
-        int available = p.availableRows(owner.getInputData(), it, chosen);
-        // Устаревший номер оставляем видимым до явного исправления обучающимся.
-        int source = p.getSourceRow();
-        spnSourceRow.setModel(new SpinnerNumberModel(source, Math.min(1, source),
-                Math.max(source, Math.max(1, available)), 1));
         txtConclusion.setText(p.getConclusion());
         chart.clear();
         chart.setMessage("Заполните таблицу и нажмите «Построить график»");
@@ -257,10 +250,6 @@ public class NotebookPanel extends javax.swing.JPanel {
             return;
         }
         p.setConclusion(txtConclusion.getText());
-        Object v = spnSourceRow.getValue();
-        if (v instanceof Number) {
-            p.setSourceRow(((Number) v).intValue());
-        }
         Object d = spnDegree.getValue();
         if (d instanceof Number && model.item != Notebook.Item.A) {
             owner.getNotebook().setChosenDegree(((Number) d).intValue());
@@ -298,7 +287,7 @@ public class NotebookPanel extends javax.swing.JPanel {
         String issue = p.sourceIssue(owner.getInputData(), it, owner.getNotebook().getChosenDegree());
         if (issue != null) {
             chart.clear();
-            chart.setMessage("Проверьте номер строки результатов");
+            chart.setMessage("Проверьте параметры опытов");
             lblCheck.setText(issue);
             return;
         }
@@ -324,7 +313,6 @@ public class NotebookPanel extends javax.swing.JPanel {
      */
     private int check(Notebook.Item it, Notebook.Page p) {
         InputData base = owner.getInputData();
-        int row = p.getSourceRow();
         int chosen = owner.getNotebook().getChosenDegree();
         int bad = 0;
         for (Notebook.Line l : p.getLines()) {
@@ -348,7 +336,7 @@ public class NotebookPanel extends javax.swing.JPanel {
                         : it.apply(base, l.getParameter(),
                                 owner.getNotebook().getChosenDegree());
                 List<ErrorRow> rows = new Processor(d).table();
-                ErrorRow r = rows.get(row - 1);
+                ErrorRow r = rows.get(0);
                 boolean ok = true;
                 for (Notebook.Quantity q : entered) {
                     boolean speed = q == Notebook.Quantity.SPEED;
@@ -745,8 +733,6 @@ public class NotebookPanel extends javax.swing.JPanel {
         lblItem = new javax.swing.JLabel();
         cmbItem = new javax.swing.JComboBox();
         lblFixed = new javax.swing.JLabel();
-        lblSource = new javax.swing.JLabel();
-        spnSourceRow = new javax.swing.JSpinner();
         lblDegree = new javax.swing.JLabel();
         spnDegree = new javax.swing.JSpinner();
         scrTable = new javax.swing.JScrollPane();
@@ -775,7 +761,6 @@ public class NotebookPanel extends javax.swing.JPanel {
 
         lblFixed.setText(" ");
 
-        lblSource.setText("Строка результатов №");
 
         lblDegree.setText("Степень m из п. а");
 
@@ -883,10 +868,6 @@ public class NotebookPanel extends javax.swing.JPanel {
                         .addComponent(cmbItem, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addComponent(lblFixed, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblSource, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(spnSourceRow, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(lblDegree, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(spnDegree, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
@@ -919,8 +900,6 @@ public class NotebookPanel extends javax.swing.JPanel {
                     .addComponent(cmbItem))
                 .addComponent(lblFixed)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblSource)
-                    .addComponent(spnSourceRow)
                     .addComponent(lblDegree)
                     .addComponent(spnDegree))
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -954,14 +933,12 @@ public class NotebookPanel extends javax.swing.JPanel {
     private javax.swing.JLabel lblDegree;
     private javax.swing.JLabel lblFixed;
     private javax.swing.JLabel lblItem;
-    private javax.swing.JLabel lblSource;
     private javax.swing.JPanel pnlChart;
     private javax.swing.JPanel pnlChartButtons;
     private javax.swing.JPanel pnlTableButtons;
     private javax.swing.JScrollPane scrConclusion;
     private javax.swing.JScrollPane scrTable;
     private javax.swing.JSpinner spnDegree;
-    private javax.swing.JSpinner spnSourceRow;
     private javax.swing.JTextArea txtConclusion;
     // End of variables declaration//GEN-END:variables
 }

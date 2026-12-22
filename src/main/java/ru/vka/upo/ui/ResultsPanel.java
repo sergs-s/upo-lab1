@@ -371,7 +371,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     }
 
     /**
-     * Меню переноса чисел выбранной строки в рабочую тетрадь.
+     * Меню переноса чисел первой строки в рабочую тетрадь.
      *
      * Программа не знает, какой из четырёх опытов проводится: один и тот же
      * режим обработки может относиться к разным пунктам задания (например,
@@ -384,14 +384,17 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         if (row < 0 || data == null) {
             return;
         }
-        table.setRowSelectionInterval(row, row);
-        final ErrorRow r = model.row(row);
-        final int line = row + 1;
+        if (row != 0) {
+            owner.setStatus("В тетрадь можно перенести только первую строку таблицы.");
+            return;
+        }
+        table.setRowSelectionInterval(0, 0);
+        final ErrorRow r = model.row(0);
 
         JPopupMenu menu = new JPopupMenu();
         JMenuItem header = new JMenuItem(String.format(Locale.ROOT,
-                "Строка %d (t = %s с): %s – занести в пункт:",
-                line, num(r.getTime()), numbers(r)));
+                "Первая строка (t = %s с): %s – занести в пункт:",
+                num(r.getTime()), numbers(r)));
         header.setEnabled(false);
         menu.add(header);
         menu.addSeparator();
@@ -409,7 +412,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             mi.addActionListener(new java.awt.event.ActionListener() {
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent ev) {
-                    transfer(item, line, r);
+                    transfer(item, r);
                 }
             });
             menu.add(mi);
@@ -417,26 +420,14 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         menu.show(table, e.getX(), e.getY());
     }
 
-    /**
-     * Заносит три числа выбранной строки в таблицу указанного пункта задания.
-     *
-     * Строка тетради определяется значением того параметра, который в этом
-     * пункте меняется: если обучающийся взял значение, не предусмотренное
-     * заданием, строка для него заводится. Номер строки таблицы результатов
-     * запоминается в пункте: по нему потом идёт сверка занесённых чисел.
-     */
-    private void transfer(Notebook.Item item, int line, ErrorRow r) {
-        if (line < 1 || line > model.getRowCount() || model.row(line - 1) != r) {
-            owner.setStatus("Выбранной строки больше нет. Повторите выбор.");
+    /** Записываем только первую выборку того расчёта, для которого открыто меню. */
+    private void transfer(Notebook.Item item, ErrorRow r) {
+        if (model.getRowCount() == 0 || model.row(0) != r) {
+            owner.setStatus("Выберите первую строку текущей таблицы результатов.");
             return;
         }
         double value = item.parameterValue(data);
         Notebook.Page page = owner.getNotebook().page(item);
-        if (page.getSourceRow() != line && page.hasEntries()) {
-            owner.setStatus("В этом пункте уже есть числа из строки " + page.getSourceRow()
-                    + ". Для переноса выберите ту же строку.");
-            return;
-        }
         Notebook.Line target = page.lineFor(value);
         for (Notebook.Quantity q : Notebook.Quantity.of(data.getMeasured())) {
             if (q == Notebook.Quantity.SPEED) {
@@ -452,12 +443,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         // вместе с числами запоминается режим, при котором они получены:
         // именно он пойдёт в отчёт, а не предписанный пунктом задания
         target.setMode(data);
-        page.setSourceRow(line);
+        page.setSourceRow(1);
         owner.setStatus(String.format(Locale.ROOT,
-                "В тетрадь, пункт %s: при %s = %s занесены %s "
-                + "(строка %d таблицы)",
+                "В тетрадь, пункт %s: при %s = %s занесены %s",
                 item.getLetter(), item.getParameter(), num(value),
-                numbers(r), line));
+                numbers(r)));
     }
 
     /**

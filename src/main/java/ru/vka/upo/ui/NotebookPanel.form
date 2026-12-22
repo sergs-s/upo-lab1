@@ -26,10 +26,6 @@
             </Group>
             <Component id="lblFixed" alignment="0" max="32767" attributes="0"/>
             <Group type="102" alignment="0" attributes="0">
-              <Component id="lblSource" min="-2" max="-2" attributes="0"/>
-              <EmptySpace max="-2" attributes="0"/>
-              <Component id="spnSourceRow" min="-2" max="-2" attributes="0"/>
-              <EmptySpace max="-2" attributes="0"/>
               <Component id="lblDegree" min="-2" max="-2" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
               <Component id="spnDegree" min="-2" max="-2" attributes="0"/>
@@ -71,8 +67,6 @@
           </Group>
           <Component id="lblFixed" min="-2" max="-2" attributes="0"/>
           <Group type="103" groupAlignment="3" attributes="0">
-            <Component id="lblSource" alignment="3" min="-2" max="-2" attributes="0"/>
-            <Component id="spnSourceRow" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="lblDegree" alignment="3" min="-2" max="-2" attributes="0"/>
             <Component id="spnDegree" alignment="3" min="-2" max="-2" attributes="0"/>
           </Group>
@@ -113,13 +107,6 @@
       <Properties>
         <Property name="text" type="java.lang.String" value=" "/>
       </Properties>
-    </Component>
-    <Component class="javax.swing.JLabel" name="lblSource">
-      <Properties>
-        <Property name="text" type="java.lang.String" value="Строка результатов №"/>
-      </Properties>
-    </Component>
-    <Component class="javax.swing.JSpinner" name="spnSourceRow">
     </Component>
     <Component class="javax.swing.JLabel" name="lblDegree">
       <Properties>

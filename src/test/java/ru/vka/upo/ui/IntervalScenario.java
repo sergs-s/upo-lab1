@@ -141,25 +141,24 @@ public final class IntervalScenario {
                 && label(f, "lblStatus").contains("Строки 5 больше нет"), "5 → 3");
         table.setRowSelectionInterval(2, 2);
         check(((Realization) field(results, "lastRealization")).getWindowStart() == 132, "График строки 3");
+        Notebook.Page page = f.getNotebook().page(Notebook.Item.B);
         transfer(results, 3);
+        check(!page.hasEntries(), "Перенос третьей строки запрещён");
+        transfer(results, 1);
+        check(page.hasEntries(), "Перенос первой строки");
         change(results, "3,75");
         check(table.getRowCount() == 1 && label(f, "lblStatus").contains("Строки 3 больше нет")
                 && ((ErrorRow) field(results, "lastRow")).getTime() == 90, "3 → 1");
         transfer(results, 1);
-        Notebook.Page page = f.getNotebook().page(Notebook.Item.B);
-        check(page.getSourceRow() == 3 && label(f, "lblStatus").contains("из строки 3"),
-                "Нет подмены номера при переносе");
+        check(page.getSourceRow() == 1, "Единственная выборка");
         change(results, "0,1");
         check(table.getRowCount() == 5 && table.getSelectedRow() == 0, "1 → 5");
         table.setRowSelectionInterval(2, 2);
-        transfer(results, 3);
+        transfer(results, 1);
         f.showCard(MainFrame.CARD_NOTEBOOK);
         NotebookPanel notebook = f.getNotebookPanel();
         navigation(f, notebook, "btnBack", null);
         ((JComboBox<?>) field(notebook, "cmbItem")).setSelectedItem(Notebook.Item.B);
-        JSpinner source = (JSpinner) field(notebook, "spnSourceRow");
-        check(source.getValue().equals(3) && ((SpinnerNumberModel) source.getModel()).getMaximum().equals(3),
-                "Общий предел для разных опытов");
         List<java.awt.Rectangle> beforePlot = notebookBounds(notebook);
         click(notebook, "btnPlot");
         check(beforePlot.equals(notebookBounds(notebook)), "Построение графика не сдвигает элементы тетради");
@@ -179,11 +178,16 @@ public final class IntervalScenario {
         page.setSourceRow(5);
         notebook.onShown();
         click(notebook, "btnPlot");
-        check(page.getSourceRow() == 5 && label(notebook, "lblCheck").contains("не во всех"),
-                "Сохранён старый номер, дано предупреждение");
-        click(notebook, "btnReport");
-        check(label(notebook, "lblCheck").contains("не во всех"), "Защита отчёта");
-        source.setValue(3);
+        check(label(notebook, "lblCheck").contains("График построен"),
+                "Прежний номер источника не влияет на сверку");
+        checkReport(f);
+        int edited = page.getLines().indexOf(page.lineFor(0.1));
+        String original = cells.getValueAt(edited, 1).toString();
+        check(!original.isEmpty(), "Перенесено значение для шага 0,1");
+        cells.setValueAt("999999", edited, 1);
+        click(notebook, "btnPlot");
+        check(label(notebook, "lblCheck").contains("Проверьте"), "Сверка ручного ввода");
+        cells.setValueAt(original, edited, 1);
         notebook.store();
         f.showCard(MainFrame.CARD_RESULT);
         check(label(results, "lblMode").contains("M0 = 25"), "Показ фактического M0");
@@ -229,14 +233,31 @@ public final class IntervalScenario {
         }
     }
 
+    private static void checkReport(MainFrame frame) throws Exception {
+        Path file = Files.createTempFile(java.nio.file.Paths.get("."), "report-", ".docx");
+        try {
+            ru.vka.upo.report.Report.write(file, frame.getStudent(), frame.getInputData(),
+                    frame.getNotebook(), null, null);
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file.toFile());
+                    java.io.InputStream in = zip.getInputStream(zip.getEntry("word/document.xml"))) {
+                String text = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+                        .newDocumentBuilder().parse(in).getDocumentElement().getTextContent();
+                check(text.contains("Условия:") && !text.contains("из строки"),
+                        "В отчёте есть условия опыта без номера строки");
+            }
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
     private static void transfer(Object panel, int number) throws Exception {
         JTable table = (JTable) field(panel, "table");
         Object model = table.getModel();
         Method row = model.getClass().getDeclaredMethod("row", int.class);
         row.setAccessible(true);
-        Method transfer = panel.getClass().getDeclaredMethod("transfer", Notebook.Item.class, int.class, ErrorRow.class);
+        Method transfer = panel.getClass().getDeclaredMethod("transfer", Notebook.Item.class, ErrorRow.class);
         transfer.setAccessible(true);
-        transfer.invoke(panel, Notebook.Item.B, number, row.invoke(model, number - 1));
+        transfer.invoke(panel, Notebook.Item.B, row.invoke(model, number - 1));
     }
 
     private static void change(Object results, String value) throws Exception {
