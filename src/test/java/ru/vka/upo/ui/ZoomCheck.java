@@ -1,6 +1,7 @@
 package ru.vka.upo.ui;
 
 import java.awt.*;
+import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -35,6 +36,20 @@ final class ZoomCheck {
                 MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, (int) n, n);
         p.dispatchEvent(e);
         check(e.isConsumed() == used);
+    }
+
+    private static void drag(ZoomPanel p, int x, int y, int dx, int dy) {
+        long now = System.currentTimeMillis();
+        p.dispatchEvent(new MouseEvent(p, MouseEvent.MOUSE_PRESSED, now, MouseEvent.BUTTON1_DOWN_MASK,
+                x, y, 1, false, MouseEvent.BUTTON1));
+        p.dispatchEvent(new MouseEvent(p, MouseEvent.MOUSE_DRAGGED, now, MouseEvent.BUTTON1_DOWN_MASK,
+                x + dx, y + dy, 0, false, MouseEvent.NOBUTTON));
+        p.dispatchEvent(new MouseEvent(p, MouseEvent.MOUSE_RELEASED, now, 0,
+                x + dx, y + dy, 1, false, MouseEvent.BUTTON1));
+    }
+
+    private static double[] view(ZoomPanel p) {
+        return new double[]{p.horizontal.start, p.horizontal.span, p.vertical.start, p.vertical.span};
     }
 
     private static void exercise(ZoomPanel p) throws Exception {
@@ -85,6 +100,20 @@ final class ZoomCheck {
             check(Math.abs(pixel(x, vx, log) - fx) * r.width <= 1);
             check(Math.abs(pixel(y, vy, log) - fy) * r.height <= 1);
         }
+        double[] before = view(p);
+        drag(p, r.x - 5, b, 8, 4);
+        check(Arrays.equals(before, view(p)));
+        drag(p, a, b, 8, 4);
+        check(Math.abs((before[0] - x.start) * r.width / x.span - 8) < 1e-6);
+        check(Math.abs((y.start - before[2]) * r.height / y.span - 4) < 1e-6);
+        check(x.span == before[1] && y.span == before[3]);
+        drag(p, a, b, 2 * r.width, -2 * r.height);
+        check(x.start == 0 && y.start == 0);
+        drag(p, a, b, -2 * r.width, 2 * r.height);
+        check(x.start == 1 - x.span && y.start == 1 - y.span);
+        p.resetZoom();
+        wheel(p, a, b, -3, true);
+        drag(p, a, b, 5, 3);
     }
 
     private static double pixel(ZoomPanel.Axis axis, double v, boolean log) {
@@ -133,13 +162,21 @@ final class ZoomCheck {
             check(data == field(results, "lastRealization") && Arrays.equals(noise, data.getMeasured()));
             check(before.equals(tableText(table)));
         }
-        table.setRowSelectionInterval(1, 1);
-        check(fit.horizontal.span == 1 && errors.vertical.span == 1);
+        wheel(errors, errors.plot.x + 20, errors.plot.y + 20, -1, true);
+        double[] fitView = view(fit), errorView = view(errors);
+        for (int row : new int[]{1, 4, 0}) {
+            table.setRowSelectionInterval(row, row);
+            shot(fit, null);
+            shot(errors, null);
+            check(Arrays.equals(fitView, view(fit)) && Arrays.equals(errorView, view(errors)));
+            check(Math.abs(((Realization) field(results, "lastRealization")).getWindowStart() - row * 43.8) < 1e-6);
+        }
         f.showCard(MainFrame.CARD_INPUT);
         Object input = field(f, "inputPanel");
         JSpinner degree = (JSpinner) field(input, "spnDegree");
         degree.setValue(2);
         ((JButton) field(input, "btnCompute")).doClick(0);
+        check(fit.horizontal.span == 1 && errors.vertical.span == 1);
         fit.show((Realization) field(results, "lastRealization"), true);
         exercise(fit);
         errors.show((ru.vka.upo.core.ErrorProfile) field(errors, "profile"), true);

@@ -9,6 +9,12 @@ final class ScreenLayout {
     private ScreenLayout() {}
 
     static void fonts() {
+        Font buttons = new Font("Segoe UI", Font.PLAIN, 17);
+        if (!buttons.getFamily().equalsIgnoreCase("Segoe UI")) {
+            buttons = new Font(Font.SANS_SERIF, Font.PLAIN, 17);
+        }
+        UIManager.put("Button.font", new FontUIResource(buttons));
+        UIManager.put("ToggleButton.font", new FontUIResource(buttons));
         for (Object key : UIManager.getLookAndFeelDefaults().keySet().toArray()) {
             if (!key.toString().endsWith(".font")) continue;
             Font font = UIManager.getFont(key);
@@ -39,7 +45,7 @@ final class ScreenLayout {
         layout.replace(button, placeholder);
 
         button.setIconTextGap(10);
-        button.setFont(button.getFont().deriveFont(Font.BOLD));
+        button.setFont(UIManager.getFont("Label.font").deriveFont(Font.BOLD, 17f));
         button.setForeground(new Color(0x155637));
         button.setBackground(new Color(0xe1f4e7));
         button.setBorder(BorderFactory.createCompoundBorder(

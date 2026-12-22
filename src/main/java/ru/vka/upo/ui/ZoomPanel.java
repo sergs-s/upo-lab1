@@ -2,6 +2,8 @@ package ru.vka.upo.ui;
 
 import java.awt.*;
 import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.Locale;
 import javax.swing.*;
 
@@ -10,6 +12,10 @@ abstract class ZoomPanel extends JPanel {
     static final class Axis {
         double start;
         double span = 1;
+
+        void pan(double delta) {
+            start = Math.max(0, Math.min(1 - span, start + delta * span));
+        }
 
         void zoom(double turns, double at) {
             double next = Math.max(1.0 / 128, Math.min(1, span * Math.pow(1.25, turns)));
@@ -38,15 +44,46 @@ abstract class ZoomPanel extends JPanel {
     private final JButton ym = button("−", vertical, 1);
     private final JButton reset = button("Сброс", null, 0);
 
+    private Point grip;
+
+    private void releaseGrip() {
+        grip = null;
+        setCursor(null);
+    }
+
     ZoomPanel() {
         setLayout(null);
         addMouseWheelListener(this::wheel);
-        setToolTipText("Колесо над осью меняет её масштаб, внутри графика — оба масштаба");
+        setToolTipText("<html>Колесо над осью меняет её масштаб, внутри графика — оба масштаба."
+                + "<br>Чтобы сдвинуть увеличенный график, удерживайте левую кнопку мыши.</html>");
+        MouseAdapter drag = new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && plot.contains(e.getPoint())
+                        && (horizontal.span < 1 || vertical.span < 1)) {
+                    grip = e.getPoint();
+                    setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                }
+            }
+
+            @Override public void mouseDragged(MouseEvent e) {
+                if (grip == null || plot.isEmpty()) return;
+                horizontal.pan((grip.x - e.getX()) / (double) plot.width);
+                vertical.pan((e.getY() - grip.y) / (double) plot.height);
+                grip = e.getPoint();
+                repaint();
+            }
+
+            @Override public void mouseReleased(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) releaseGrip();
+            }
+        };
+        addMouseListener(drag);
+        addMouseMotionListener(drag);
     }
 
     private JButton button(String label, Axis axis, int direction) {
         JButton b = new JButton(label);
-        b.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        b.setFont(b.getFont().deriveFont(Font.PLAIN, 14f));
         b.setMargin(new Insets(0, 0, 0, 0));
         String hint = axis == null ? "Вернуть исходный масштаб обеих осей"
                 : (direction < 0 ? "Увеличить" : "Уменьшить") + " масштаб по оси "
@@ -66,12 +103,14 @@ abstract class ZoomPanel extends JPanel {
     }
 
     final void resetZoom() {
+        releaseGrip();
         horizontal.zoom(100, 0);
         vertical.zoom(100, 0);
         repaint();
     }
 
     final void inactive() {
+        if (grip != null) releaseGrip();
         plot.setBounds(0, 0, 0, 0);
         for (Component b : getComponents()) b.setVisible(false);
     }

@@ -50,9 +50,11 @@ public class ErrorView extends ZoomPanel {
     /** Показывает ход ошибок дальности или, при {@code speed}, скорости. */
     public void show(ErrorProfile p, boolean speed) {
         this.profile = p;
+        boolean reset = this.speed != speed || p == null;
         this.speed = speed;
         this.unavailable = null;
-        resetZoom();
+        if (reset) resetZoom();
+        else repaint();
     }
 
     private double dyn(ErrorProfile p, double t) {

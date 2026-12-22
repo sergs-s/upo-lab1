@@ -51,8 +51,10 @@ public class FitView extends ZoomPanel {
      */
     public void show(Realization r, boolean speed) {
         this.realization = r;
+        boolean reset = this.speed != speed || r == null;
         this.speed = speed;
-        resetZoom();
+        if (reset) resetZoom();
+        else repaint();
     }
 
     @Override

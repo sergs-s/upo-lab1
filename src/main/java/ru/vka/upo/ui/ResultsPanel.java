@@ -224,6 +224,8 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     }
 
     private void reload(InputData next, String status) {
+        fit.resetZoom();
+        errors.resetZoom();
         int selected = table.getSelectedRow();
         table.clearSelection();
         data = next;
