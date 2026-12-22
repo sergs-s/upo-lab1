@@ -8,6 +8,13 @@ import javax.swing.plaf.FontUIResource;
 final class ScreenLayout {
     private ScreenLayout() {}
 
+    static String readingStyle(boolean screen) {
+        // В HTML Swing одно значение pt равно одной логической единице экрана.
+        String indent = screen ? Math.round(96 / 2.54) + "pt" : "1cm";
+        return "<style type='text/css'>p { text-align: justify; text-indent: " + indent
+                + "; } p.figure { text-align: center; text-indent: 0; }</style>";
+    }
+
     static void fonts() {
         for (Object key : UIManager.getLookAndFeelDefaults().keySet().toArray()) {
             if (!key.toString().endsWith(".font")) continue;

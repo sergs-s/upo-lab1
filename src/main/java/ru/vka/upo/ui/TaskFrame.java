@@ -227,7 +227,8 @@ public class TaskFrame extends JFrame {
             throw new UncheckedIOException(e);
         }
 
-        return "<html><body style='font-family:serif; font-size:19pt; margin:14px'>"
+        return "<html><head>" + ScreenLayout.readingStyle(true) + "</head>"
+        + "<body style='font-family:serif; font-size:19pt; margin:14px'>"
 
         + "<h1 style='font-size:23pt'>Задание на лабораторную работу</h1>"
         + "<p>Требуется исследовать, как точность оценивания дальности зависит "
@@ -294,7 +295,7 @@ public class TaskFrame extends JFrame {
         + "динамическая ERD ведут себя противоположно, а полная ER, как корень "
         + "из суммы их квадратов, имеет наименьшее значение где-то посередине. "
         + "Именно это положение и отвечает наилучшему режиму обработки.</p>"
-        + "<p align='center'><img src='" + base + "sketch_1x.png'></p>"
+        + "<p class='figure'><img src='" + base + "sketch_1x.png'></p>"
 
         + "<h2 style='font-size:20pt'>Что должно получиться в итоге</h2>"
         + "<p>Четыре заполненные таблицы, четыре графика и вывод по каждому "

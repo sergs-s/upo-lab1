@@ -292,15 +292,15 @@ public class HelpFrame extends JFrame {
     private static String f(String name, boolean screen) {
         String file = "f_" + name + (screen ? "_1x" : "") + ".png";
         Integer w = WIDTHS.get(name);
-        return "<p align='center'><img src='" + base() + file + "'"
+        return "<p class='figure'><img src='" + base() + file + "'"
                 + (screen || w == null ? "" : " width='" + w + "'") + "></p>";
     }
 
     /** Рисунок отдельной строкой. */
     private static String pic(String name, int width, boolean screen) {
         return screen
-                ? "<p align='center'><img src='" + base() + name + "_1x.png'></p>"
-                : "<p align='center'><img src='" + base() + name + ".png' width='"
+                ? "<p class='figure'><img src='" + base() + name + "_1x.png'></p>"
+                : "<p class='figure'><img src='" + base() + name + ".png' width='"
                         + width + "'></p>";
     }
 
@@ -315,6 +315,7 @@ public class HelpFrame extends JFrame {
         String h2 = screen ? "21pt" : "16pt";
 
         return "<html><head><meta charset='utf-8'>"
+        + ScreenLayout.readingStyle(screen)
         + "<title>Аппроксимация измерений методом наименьших квадратов</title></head>"
         + "<body style='" + style + "'>"
 
@@ -495,7 +496,7 @@ public class HelpFrame extends JFrame {
         + "α<sub>0</sub> на скорость не влияет и по одним измерениям скорости "
         + "не определяется: дальность в этом случае не оценивается. "
         + "Измерения скорости сглаживаются собственным полиномом по времени</p>"
-        + "<p align='center'>V(t) = β<sub>0</sub> + β<sub>1</sub>s + "
+        + "<p class='figure'>V(t) = β<sub>0</sub> + β<sub>1</sub>s + "
         + "β<sub>2</sub>s<sup>2</sup> + … + β<sub>m</sub>s<sup>m</sup>,</p>"
         + "<p>и степень m – это степень полинома самой скорости. Всё "
         + "сказанное в разделах 2–8 о дальности переносится на скорость "
