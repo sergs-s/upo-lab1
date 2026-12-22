@@ -69,11 +69,15 @@ public class NotebookPanel extends javax.swing.JPanel {
         customize();
     }
 
+    javax.swing.JPanel screen() {
+        return ScreenLayout.page(this, btnBack, null);
+    }
+
     private void customize() {
         cmbItem.setModel(new DefaultComboBoxModel<Object>(Notebook.Item.values()));
 
         table = new JTable(model);
-        table.setRowHeight(22);
+        table.setRowHeight(27);
         table.getTableHeader().setReorderingAllowed(false);
         table.setDefaultRenderer(Object.class, new Renderer());
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
@@ -95,7 +99,7 @@ public class NotebookPanel extends javax.swing.JPanel {
         pnlChart.setBorder(BorderFactory.createTitledBorder("График по вашим числам"));
 
         scrConclusion.setBorder(BorderFactory.createTitledBorder("Вывод по пункту"));
-        txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
 
         spnDegree.setModel(new SpinnerNumberModel(2, 0, 12, 1));
         lblDegree.setToolTipText("Степень полинома, при которой в пункте а "
@@ -149,6 +153,10 @@ public class NotebookPanel extends javax.swing.JPanel {
         // исходных данных, действующих сейчас, и обновляется при каждом
         // показе экрана, то есть и после смены исходных данных
         model.setPage(it, p, quantities());
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(i == 0 ? 65 : 205);
+        }
         btnQuantity.setVisible(quantities().size() > 1);
         int chosen = owner.getNotebook().getChosenDegree();
         lblFixed.setText("<html>Меняется " + it.getParameter() + " – "
@@ -876,11 +884,11 @@ public class NotebookPanel extends javax.swing.JPanel {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(scrTable, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(scrTable, 250, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(pnlTableButtons, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(pnlChart, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(pnlChart, 250, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(pnlChartButtons, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)

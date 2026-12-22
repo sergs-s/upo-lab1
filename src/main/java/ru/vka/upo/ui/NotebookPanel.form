@@ -82,12 +82,12 @@
           <EmptySpace max="-2" attributes="0"/>
           <Group type="103" groupAlignment="0" attributes="0">
             <Group type="102" alignment="0" attributes="0">
-              <Component id="scrTable" max="32767" attributes="0"/>
+              <Component id="scrTable" min="250" max="32767" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
               <Component id="pnlTableButtons" min="-2" max="-2" attributes="0"/>
             </Group>
             <Group type="102" alignment="0" attributes="0">
-              <Component id="pnlChart" max="32767" attributes="0"/>
+              <Component id="pnlChart" min="250" max="32767" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
               <Component id="pnlChartButtons" min="-2" max="-2" attributes="0"/>
             </Group>

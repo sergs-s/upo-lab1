@@ -80,7 +80,7 @@ public class ErrorView extends ZoomPanel {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+        g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
 
         ErrorProfile p = profile;
         if (p == null) {
@@ -102,7 +102,7 @@ public class ErrorView extends ZoomPanel {
         int left = 71;
         int right = getWidth() - 12;
         int top = 42;
-        int bottom = getHeight() - 68;
+        int bottom = getHeight() - 74;
 
         double t0 = p.getWindowStart();
         double t1 = Math.max(p.getWindowEnd(), t0 + 1e-9);
@@ -207,12 +207,12 @@ public class ErrorView extends ZoomPanel {
             g.draw(new Line2D.Double(xa, top, xa, bottom));
             g.setStroke(new BasicStroke(1f));
             g.fill(new Ellipse2D.Double(xa - 3.5, ya - 3.5, 7, 7));
-            g.drawString("привязка", (float) Math.min(xa + 4, right - 56), (float) (top + 11));
+            g.drawString("привязка", (float) Math.min(xa + 4, right - 75), (float) (top + 14));
         }
         g.setClip(clip);
 
         // условные обозначения
-        int[] pen = {5, bottom + 48};
+        int[] pen = {5, bottom + 53};
         legend(g, pen, right, CURVE, "Δ(t) – динамическая");
         legend(g, pen, right, BAND_EDGE, "±σ(t) – случайная");
         g.dispose();
@@ -250,7 +250,7 @@ public class ErrorView extends ZoomPanel {
         int w = 10 + g.getFontMetrics().stringWidth(text);
         if (pen[0] > right - w) {
             pen[0] = 5;
-            pen[1] += 14;
+            pen[1] += 17;
         }
         g.setColor(color);
         g.fill(new Ellipse2D.Double(pen[0], pen[1] - 4, 6, 6));

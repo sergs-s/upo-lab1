@@ -18,8 +18,12 @@ public class WelcomePanel extends javax.swing.JPanel {
         customize();
     }
 
+    javax.swing.JPanel screen() {
+        return ScreenLayout.page(this, btnLogin, btnStart);
+    }
+
     private void customize() {
-        txtWelcome.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
+        txtWelcome.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
         txtWelcome.setOpaque(false);
         txtWelcome.setText(buildText());
         txtWelcome.setCaretPosition(0);

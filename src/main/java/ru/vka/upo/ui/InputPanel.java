@@ -41,6 +41,10 @@ public class InputPanel extends javax.swing.JPanel {
         customize();
     }
 
+    javax.swing.JPanel screen() {
+        return ScreenLayout.page(this, btnBack, btnCompute);
+    }
+
     /**
      * Вызывается при показе экрана: подставляет данные варианта,
      * выбранного обучающимся на первом экране.
@@ -136,7 +140,7 @@ public class InputPanel extends javax.swing.JPanel {
         scrMessages.setBorder(BorderFactory.createTitledBorder(
                 "Проверка исходных данных"));
 
-        txtMessages.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        txtMessages.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
         txtMessages.setOpaque(false);
 
         cmbMeasurer.setModel(new DefaultComboBoxModel<Object>(InputData.Measurer.values()));
@@ -472,13 +476,13 @@ public class InputPanel extends javax.swing.JPanel {
                     .addComponent(lblSigmaVelocity))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(pnlModelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(cmbMeasurer, javax.swing.GroupLayout.PREFERRED_SIZE, 190, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(cmbMeasured, javax.swing.GroupLayout.PREFERRED_SIZE, 190, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtInterval, javax.swing.GroupLayout.PREFERRED_SIZE, 190, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtOrbitHeight, javax.swing.GroupLayout.PREFERRED_SIZE, 190, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtTrackDistance, javax.swing.GroupLayout.PREFERRED_SIZE, 190, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtSigmaRange, javax.swing.GroupLayout.PREFERRED_SIZE, 190, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(txtSigmaVelocity, javax.swing.GroupLayout.PREFERRED_SIZE, 190, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(cmbMeasurer, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(cmbMeasured, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtInterval, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtOrbitHeight, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtTrackDistance, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtSigmaRange, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtSigmaVelocity, javax.swing.GroupLayout.PREFERRED_SIZE, 325, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(pnlModelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(lblIntervalUnit)

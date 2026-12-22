@@ -50,11 +50,11 @@
           <EmptySpace max="-2" attributes="0"/>
           <Component id="pnlModeButtons" min="-2" max="-2" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
-          <Component id="scrTable" min="-2" pref="175" max="-2" attributes="0"/>
+          <Component id="scrTable" min="-2" pref="205" max="-2" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
           <Component id="lblWrite" min="-2" max="-2" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
-          <Component id="pnlPictures" min="216" pref="216" max="32767" attributes="0"/>
+          <Component id="pnlPictures" min="275" pref="275" max="32767" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>
           <Component id="lblCaption" min="-2" max="-2" attributes="0"/>
           <EmptySpace max="-2" attributes="0"/>

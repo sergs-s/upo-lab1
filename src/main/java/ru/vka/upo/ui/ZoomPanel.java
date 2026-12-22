@@ -46,7 +46,7 @@ abstract class ZoomPanel extends JPanel {
 
     private JButton button(String label, Axis axis, int direction) {
         JButton b = new JButton(label);
-        b.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
+        b.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
         b.setMargin(new Insets(0, 0, 0, 0));
         String hint = axis == null ? "Вернуть исходный масштаб обеих осей"
                 : (direction < 0 ? "Увеличить" : "Уменьшить") + " масштаб по оси "
@@ -78,11 +78,11 @@ abstract class ZoomPanel extends JPanel {
 
     final void geometry(int left, int right, int top, int bottom) {
         plot.setBounds(left, top, right - left, bottom - top);
-        yp.setBounds(2, 1, 23, 20);
-        ym.setBounds(26, 1, 23, 20);
-        reset.setBounds(2, bottom + 6, 55, 20);
-        xp.setBounds(right - 47, bottom + 19, 23, 20);
-        xm.setBounds(right - 23, bottom + 19, 23, 20);
+        yp.setBounds(2, 1, 23, 22);
+        ym.setBounds(26, 1, 23, 22);
+        reset.setBounds(2, bottom + 7, 61, 22);
+        xp.setBounds(right - 47, bottom + 19, 23, 22);
+        xm.setBounds(right - 23, bottom + 19, 23, 22);
         for (Component b : getComponents()) b.setVisible(true);
     }
 

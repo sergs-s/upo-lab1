@@ -109,7 +109,8 @@ public class HelpFrame extends JFrame {
         close.addActionListener(e -> dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         // наглядный показ сглаживания измерений полиномом – отдельное окно
-        JButton smoothing = new JButton("Наглядно: сглаживание измерений");
+        JButton smoothing = new JButton("Визуализация процесса ПО");
+        smoothing.setToolTipText("Визуальное представление процессов сжатия и сглаживания измерений.");
         smoothing.addActionListener(e -> SmoothingFrame.show(this));
         buttons.add(smoothing);
         // в полноэкранном режиме кнопка «Открыть в браузере» не нужна:
@@ -118,8 +119,7 @@ public class HelpFrame extends JFrame {
         if (!fullScreenOwner) {
             JButton browser = new JButton("Открыть в браузере");
             browser.addActionListener(e -> openInBrowser());
-            buttons.add(new JLabel("Страницу можно открыть отдельным окном браузера "
-                    + "и распечатать   "));
+            browser.setToolTipText("Открыть страницу в браузере для просмотра и печати");
             buttons.add(browser);
         }
         buttons.add(close);
@@ -308,11 +308,11 @@ public class HelpFrame extends JFrame {
     private static String html(boolean screen) {
         int width = screen ? 660 : 760;
         String style = screen
-                ? "font-family:serif; font-size:15pt; margin:16px"
+                ? "font-family:serif; font-size:19pt; margin:16px"
                 : "font-family:Georgia,serif; font-size:14pt; margin:40px auto; "
                 + "max-width:920px; line-height:1.45";
-        String h1 = screen ? "20pt" : "19pt";
-        String h2 = screen ? "17pt" : "16pt";
+        String h1 = screen ? "24pt" : "19pt";
+        String h2 = screen ? "21pt" : "16pt";
 
         return "<html><head><meta charset='utf-8'>"
         + "<title>Аппроксимация измерений методом наименьших квадратов</title></head>"

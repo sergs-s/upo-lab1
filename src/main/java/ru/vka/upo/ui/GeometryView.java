@@ -67,7 +67,7 @@ public class GeometryView extends JPanel {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+        g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
 
         if (!(trajectory instanceof Trajectory.Orbital)) {
             g.setColor(Color.GRAY);

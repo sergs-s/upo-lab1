@@ -90,10 +90,14 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         customize();
     }
 
+    javax.swing.JPanel screen() {
+        return ScreenLayout.page(this, btnBack, btnNotebook);
+    }
+
     private void customize() {
         table = new JTable(model);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setRowHeight(22);
+        table.setRowHeight(27);
         table.getTableHeader().setReorderingAllowed(false);
         table.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
             @Override
@@ -147,7 +151,9 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         pnlPictures.setLayout(new BorderLayout());
         pnlPictures.add(pictureBar, BorderLayout.NORTH);
         pnlPictures.add(pictures, BorderLayout.CENTER);
-        javax.swing.JPanel geometryPanel = wrap(geometry, GROUND_TITLE);
+        javax.swing.JPanel geometryPanel = new javax.swing.JPanel(new BorderLayout());
+        geometryPanel.setBorder(BorderFactory.createTitledBorder(GROUND_TITLE));
+        geometryPanel.add(geometry, BorderLayout.CENTER);
         geometryBorder = (javax.swing.border.TitledBorder) geometryPanel.getBorder();
         pictures.add(geometryPanel);
         pictures.add(wrap(fit, "Измерения и аппроксимирующий полином"));
@@ -191,7 +197,10 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
     private static javax.swing.JPanel wrap(javax.swing.JComponent view, String title) {
         javax.swing.JPanel p = new javax.swing.JPanel(new BorderLayout());
-        p.setBorder(BorderFactory.createTitledBorder(title));
+        p.setBorder(BorderFactory.createEtchedBorder());
+        javax.swing.JLabel heading = new javax.swing.JLabel("<html>" + title + "</html>");
+        heading.setBorder(BorderFactory.createEmptyBorder(2, 4, 3, 4));
+        p.add(heading, BorderLayout.NORTH);
         p.add(view, BorderLayout.CENTER);
         return p;
     }
@@ -767,11 +776,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(pnlModeButtons, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(scrTable, javax.swing.GroupLayout.PREFERRED_SIZE, 175, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(scrTable, javax.swing.GroupLayout.PREFERRED_SIZE, 205, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblWrite)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(pnlPictures, 216, 216, Short.MAX_VALUE)
+                .addComponent(pnlPictures, 275, 275, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblCaption)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)

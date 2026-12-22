@@ -154,7 +154,7 @@ public class SmoothingFrame extends JFrame {
         top.add(flightBlock);
         top.add(chartBlock);
 
-        table.setRowHeight(20);
+        table.setRowHeight(27);
         table.setAutoCreateRowSorter(false);
         table.getTableHeader().setReorderingAllowed(false);
         table.setDefaultRenderer(Object.class, new Renderer());
@@ -530,7 +530,7 @@ public class SmoothingFrame extends JFrame {
             super.paintComponent(g0);
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setFont(getFont().deriveFont(Font.PLAIN, 12f));
+            g.setFont(getFont().deriveFont(Font.PLAIN, 15f));
             Trajectory.Orbital orb = model.getOrbit();
 
             int w = getWidth();
@@ -660,9 +660,9 @@ public class SmoothingFrame extends JFrame {
                 drawIndexed(g, SIGHT, "R", "ист", rtTail, subFont, rx, ry);
                 drawIndexed(g, RANGE_LINE, "R", "изм", rmTail, subFont, rx, ry + fm.getHeight());
                 g.setColor(Color.BLACK);
-                g.setFont(g.getFont().deriveFont(Font.BOLD, 13f));
+                g.setFont(g.getFont().deriveFont(Font.BOLD, 16f));
                 g.drawString("t = " + minutes(model.fromEntry(t)), left, 18);
-                g.setFont(g.getFont().deriveFont(Font.PLAIN, 12f));
+                g.setFont(g.getFont().deriveFont(Font.PLAIN, 15f));
             } else {
                 g.setColor(Color.GRAY);
                 g.drawString("Нажмите «Шаг» или «Пуск»", left, 18);
@@ -796,7 +796,7 @@ public class SmoothingFrame extends JFrame {
             super.paintComponent(g0);
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+            g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
             int w = getWidth();
             int h = getHeight();
             int l = 58;
@@ -1029,7 +1029,7 @@ public class SmoothingFrame extends JFrame {
                 drawLine(g, current, 44);
             } else {
                 g.setColor(Color.GRAY);
-                g.setFont(getFont().deriveFont(Font.PLAIN, 12f));
+                g.setFont(getFont().deriveFont(Font.PLAIN, 15f));
                 g.drawString("Полином участка появится после 10-го измерения", 8, 44);
             }
             g.dispose();

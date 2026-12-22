@@ -33,12 +33,16 @@ public class LoginPanel extends javax.swing.JPanel {
         customize();
     }
 
+    javax.swing.JPanel screen() {
+        return ScreenLayout.page(this, null, btnEnter);
+    }
+
     private void customize() {
         roleGroup.add(rbStudent);
         roleGroup.add(rbTeacher);
         rbStudent.setSelected(true);
 
-        txtInfo.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        txtInfo.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
         txtInfo.setOpaque(false);
         txtInfo.setText(INFO);
         txtInfo.setCaretPosition(0);

@@ -29,14 +29,24 @@ public class TestPanel extends javax.swing.JPanel {
         customize();
     }
 
+    private void moveAnswer(boolean forward) {
+        if (btnAnswer.getParent() != this) {
+            ScreenLayout.position((javax.swing.JPanel) btnAnswer.getParent(), btnAnswer, forward);
+        }
+    }
+
+    javax.swing.JPanel screen() {
+        return ScreenLayout.page(this, null, btnAnswer);
+    }
+
     private void customize() {
-        Font serif = new Font(Font.SERIF, Font.PLAIN, 15);
+        Font serif = new Font(Font.SERIF, Font.PLAIN, 19);
         txtQuestion.setFont(serif.deriveFont(Font.BOLD));
         txtQuestion.setOpaque(false);
         scrQuestion.setOpaque(false);
         scrQuestion.getViewport().setOpaque(false);
         scrQuestion.setBorder(null);
-        lblProgress.setFont(lblProgress.getFont().deriveFont(Font.PLAIN, 12f));
+        lblProgress.setFont(lblProgress.getFont().deriveFont(Font.PLAIN, 17f));
 
         // Переключатели вариантов ответа создаются во время работы программы.
         // В конструкторе форм панель остаётся пустым контейнером со свободной
@@ -54,6 +64,7 @@ public class TestPanel extends javax.swing.JPanel {
         session = new TestSession();
         btnAnswer.setEnabled(true);
         btnAnswer.setText("Ответить");
+        moveAnswer(true);
         showQuestion();
     }
 
@@ -70,7 +81,7 @@ public class TestPanel extends javax.swing.JPanel {
         for (int i = 0; i < options.size(); i++) {
             JRadioButton rb = new JRadioButton("<html><body style='width:620px'>"
                     + (i + 1) + ". " + escape(options.get(i)) + "</body></html>");
-            rb.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
+            rb.setFont(new Font(Font.SERIF, Font.PLAIN, 19));
             rb.setVerticalTextPosition(javax.swing.SwingConstants.TOP);
             rb.setAlignmentX(LEFT_ALIGNMENT);
             group.add(rb);
@@ -165,6 +176,7 @@ public class TestPanel extends javax.swing.JPanel {
             }
             owner.setStatus("Входной контроль не пройден, оценка " + score
                     + " (требуется не менее " + QuestionBank.PASS_MARK + ").");
+            moveAnswer(!locked);
             btnAnswer.setText(locked ? "Вернуться ко входу" : "Пройти контроль заново");
             btnAnswer.setEnabled(true);
             session = null;

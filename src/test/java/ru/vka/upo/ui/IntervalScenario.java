@@ -88,8 +88,10 @@ public final class IntervalScenario {
     private static void run() throws Exception {
         MainFrame f = new MainFrame();
         f.setVisible(true);
+        navigation(f, field(f, "loginPanel"), null, "btnEnter");
         f.showCard(MainFrame.CARD_INPUT);
         Object input = field(f, "inputPanel");
+        navigation(f, input, "btnBack", "btnCompute");
         JTextField step = (JTextField) field(input, "txtStep");
         JButton compute = (JButton) field(input, "btnCompute");
         JTextField interval = (JTextField) field(input, "txtInterval");
@@ -111,6 +113,7 @@ public final class IntervalScenario {
         Object results = field(f, "resultsPanel");
         JTable table = (JTable) field(results, "table");
         check(table.isShowing() && table.getRowCount() == 5, "Пять строк");
+        navigation(f, results, "btnBack", "btnNotebook");
         ZoomCheck.results(f, results, table);
         ModeParamsPanel other = new ModeParamsPanel();
         InputData shortInterval = new InputData();
@@ -142,6 +145,7 @@ public final class IntervalScenario {
         transfer(results, 3);
         f.showCard(MainFrame.CARD_NOTEBOOK);
         NotebookPanel notebook = f.getNotebookPanel();
+        navigation(f, notebook, "btnBack", null);
         ((JComboBox<?>) field(notebook, "cmbItem")).setSelectedItem(Notebook.Item.B);
         JSpinner source = (JSpinner) field(notebook, "spnSourceRow");
         check(source.getValue().equals(3) && ((SpinnerNumberModel) source.getModel()).getMaximum().equals(3),
@@ -161,6 +165,21 @@ public final class IntervalScenario {
         f.showCard(MainFrame.CARD_RESULT);
         check(label(results, "lblMode").contains("M0 = 25"), "Показ фактического M0");
         teacher(f);
+    }
+
+    private static void navigation(MainFrame f, Object panel, String back, String forward)
+            throws Exception {
+        f.validate();
+        for (String name : new String[] {back, forward}) {
+            if (name == null) continue;
+            JButton b = (JButton) field(panel, name);
+            java.awt.Point at = SwingUtilities.convertPoint(b, 0, 0, f);
+            int top = SwingUtilities.convertPoint((Component) panel, 0, 0, f).y;
+            check(b.isShowing() && b.getIcon() != null && b.getText().equals(b.getToolTipText())
+                    && at.y + b.getHeight() <= top, "Переход под заголовком " + name);
+            check(name.equals(back) ? at.x < f.getWidth() / 2 : at.x > f.getWidth() / 2,
+                    "Направление перехода " + name);
+        }
     }
 
     private static void transfer(Object panel, int number) throws Exception {

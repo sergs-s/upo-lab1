@@ -60,7 +60,7 @@ public class JournalFrame extends JFrame {
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         fullScreenOwner = owner instanceof MainFrame && ((MainFrame) owner).isFullScreenMode();
 
-        table.setRowHeight(22);
+        table.setRowHeight(27);
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         table.setAutoCreateRowSorter(false);

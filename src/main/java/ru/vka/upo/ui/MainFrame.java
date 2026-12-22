@@ -44,6 +44,7 @@ public class MainFrame extends javax.swing.JFrame {
         if (fullScreen) {
             setUndecorated(true);
         }
+        ScreenLayout.fonts();
         initComponents();
         customize();
     }
@@ -53,8 +54,8 @@ public class MainFrame extends javax.swing.JFrame {
         // значок программы – эмблема кафедры; диалоги получают его от своего
         // окна-владельца сами, поэтому отдельно каждому его ставить не нужно
         Emblem.applyTo(this);
-        lblTitle.setFont(lblTitle.getFont().deriveFont(Font.BOLD, 16f));
-        lblStatus.setFont(lblStatus.getFont().deriveFont(Font.PLAIN, 12f));
+        lblTitle.setFont(lblTitle.getFont().deriveFont(Font.BOLD, 23f));
+        lblStatus.setFont(lblStatus.getFont().deriveFont(Font.PLAIN, 17f));
 
         // раскладку карт задаём здесь: в конструкторе форм панель остаётся пустым
         // контейнером, а экраны добавляются программой
@@ -69,16 +70,13 @@ public class MainFrame extends javax.swing.JFrame {
         resultsPanel = new ResultsPanel(this);
         notebookPanel = new NotebookPanel(this);
         teacherPanel = new TeacherPanel(this);
-        pnlCards.add(loginPanel, CARD_LOGIN);
-        pnlCards.add(welcomePanel, CARD_WELCOME);
-        pnlCards.add(testPanel, CARD_TEST);
-        pnlCards.add(inputPanel, CARD_INPUT);
-        javax.swing.JScrollPane resultsScroll = new javax.swing.JScrollPane(resultsPanel);
-        resultsScroll.setBorder(null);
-        resultsScroll.getVerticalScrollBar().setUnitIncrement(24);
-        pnlCards.add(resultsScroll, CARD_RESULT);
-        pnlCards.add(notebookPanel, CARD_NOTEBOOK);
-        pnlCards.add(teacherPanel, CARD_TEACHER);
+        pnlCards.add(loginPanel.screen(), CARD_LOGIN);
+        pnlCards.add(welcomePanel.screen(), CARD_WELCOME);
+        pnlCards.add(testPanel.screen(), CARD_TEST);
+        pnlCards.add(inputPanel.screen(), CARD_INPUT);
+        pnlCards.add(resultsPanel.screen(), CARD_RESULT);
+        pnlCards.add(notebookPanel.screen(), CARD_NOTEBOOK);
+        pnlCards.add(teacherPanel.screen(), CARD_TEACHER);
 
         java.awt.Dimension screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
         setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);

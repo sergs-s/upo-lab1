@@ -141,7 +141,7 @@ public class ChartView extends ZoomPanel {
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
         Graphics2D g = (Graphics2D) g0.create();
-        g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+        g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
         draw(g, getWidth(), getHeight(), true);
         g.dispose();
     }

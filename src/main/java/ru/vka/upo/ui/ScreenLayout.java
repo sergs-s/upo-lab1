@@ -1,0 +1,105 @@
+package ru.vka.upo.ui;
+
+import java.awt.*;
+import javax.swing.*;
+import javax.swing.plaf.FontUIResource;
+
+/** Общая строка переходов остаётся на экране при прокрутке содержимого. */
+final class ScreenLayout {
+    private ScreenLayout() {}
+
+    static void fonts() {
+        for (Object key : UIManager.getLookAndFeelDefaults().keySet().toArray()) {
+            if (!key.toString().endsWith(".font")) continue;
+            Font font = UIManager.getFont(key);
+            if (font != null && font.getSize() < 17) {
+                UIManager.put(key, new FontUIResource(font.deriveFont(17f)));
+            }
+        }
+    }
+
+    static JPanel page(JPanel body, JButton back, JButton forward) {
+        JPanel page = new JPanel(new BorderLayout());
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBorder(BorderFactory.createEmptyBorder(1, 10, 4, 10));
+        if (back != null) arrow(bar, back, false);
+        if (forward != null) arrow(bar, forward, true);
+        page.add(bar, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(body instanceof Scrollable ? body : new Content(body));
+        scroll.setBorder(null);
+        page.add(scroll, BorderLayout.CENTER);
+        return page;
+    }
+
+    private static void arrow(JPanel bar, JButton button, boolean right) {
+        // Иначе GroupLayout при первой раскладке вернёт кнопку на прежнее место.
+        GroupLayout layout = (GroupLayout) button.getParent().getLayout();
+        JLabel placeholder = new JLabel();
+        placeholder.setVisible(false);
+        layout.replace(button, placeholder);
+
+        button.setIconTextGap(10);
+        button.setFont(button.getFont().deriveFont(Font.BOLD));
+        button.setForeground(new Color(0x155637));
+        button.setBackground(new Color(0xe1f4e7));
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0x72ad89), 1, true),
+                BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+        button.setOpaque(true);
+        button.setToolTipText(button.getText());
+        button.addPropertyChangeListener("text", e -> button.setToolTipText(button.getText()));
+        position(bar, button, right);
+    }
+
+    static void position(JPanel bar, JButton button, boolean right) {
+        button.setIcon(new Arrow(right));
+        button.setHorizontalTextPosition(right ? SwingConstants.LEFT : SwingConstants.RIGHT);
+        bar.add(button, right ? BorderLayout.EAST : BorderLayout.WEST);
+        bar.revalidate();
+        bar.repaint();
+    }
+
+    private static final class Arrow implements Icon {
+        private final boolean right;
+        Arrow(boolean right) { this.right = right; }
+        public int getIconWidth() { return 34; }
+        public int getIconHeight() { return 22; }
+        public void paintIcon(Component c, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate(x, y);
+            if (!right) {
+                g.translate(34, 0);
+                g.scale(-1, 1);
+            }
+            g.setColor(c.isEnabled() ? new Color(0x168348) : Color.GRAY);
+            g.fillPolygon(new int[]{0, 20, 20, 34, 20, 20, 0},
+                    new int[]{8, 8, 0, 11, 22, 14, 14}, 7);
+            g.dispose();
+        }
+    }
+
+    private static final class Content extends JPanel implements Scrollable {
+        Content(JPanel body) {
+            super(new BorderLayout());
+            add(body);
+        }
+        @Override public Dimension getPreferredSize() {
+            Dimension size = super.getPreferredSize();
+            size.width = getMinimumSize().width;
+            size.height = Math.max(size.height, 550);
+            return size;
+        }
+        public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        public boolean getScrollableTracksViewportWidth() {
+            return getParent() != null && getParent().getWidth() >= getMinimumSize().width;
+        }
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() != null && getParent().getHeight() >= Math.max(490, getMinimumSize().height);
+        }
+        public int getScrollableUnitIncrement(Rectangle r, int axis, int direction) { return 28; }
+        public int getScrollableBlockIncrement(Rectangle r, int axis, int direction) {
+            return Math.max(28, (axis == SwingConstants.VERTICAL ? r.height : r.width) - 28);
+        }
+    }
+}

@@ -56,6 +56,10 @@ public class TeacherPanel extends javax.swing.JPanel {
         customize();
     }
 
+    javax.swing.JPanel screen() {
+        return ScreenLayout.page(this, btnBack, btnInput);
+    }
+
     private void customize() {
         DefaultComboBoxModel<Object> vm = new DefaultComboBoxModel<Object>();
         for (VariantTable.Variant v : VariantTable.variants()) {
@@ -248,7 +252,7 @@ public class TeacherPanel extends javax.swing.JPanel {
             panel.add(header);
 
             JTable t = new JTable(new GroupModel(group));
-            t.setRowHeight(20);
+            t.setRowHeight(27);
             t.getTableHeader().setReorderingAllowed(false);
             t.setEnabled(false);
 

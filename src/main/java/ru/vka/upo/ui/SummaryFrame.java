@@ -128,7 +128,10 @@ public class SummaryFrame extends JFrame {
 
         setLayout(new BorderLayout());
         add(north, BorderLayout.NORTH);
-        add(grid, BorderLayout.CENTER);
+        grid.setPreferredSize(new Dimension(1120, 880));
+        JScrollPane pages = new JScrollPane(grid);
+        pages.getVerticalScrollBar().setUnitIncrement(28);
+        add(pages, BorderLayout.CENTER);
 
         Dimension screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
         setSize(Math.min(1240, screen.width - 80), Math.min(820, screen.height - 80));
@@ -367,7 +370,7 @@ public class SummaryFrame extends JFrame {
         chart.markMinimum(st);
 
         JTable table = new JTable(new Model(item, q, data));
-        table.setRowHeight(18);
+        table.setRowHeight(25);
         table.getTableHeader().setReorderingAllowed(false);
         table.setEnabled(false);
         JScrollPane scroll = new JScrollPane(table);
@@ -376,7 +379,7 @@ public class SummaryFrame extends JFrame {
         String missing = data.size() < item.getDefaults().length
                 ? " Не все режимы допустимы для заданного интервала измерений." : "";
         JLabel caption = new JLabel("<html>" + item.fixedDescription(degree) + missing + "</html>");
-        caption.setFont(caption.getFont().deriveFont(Font.PLAIN, 11f));
+        caption.setFont(caption.getFont().deriveFont(Font.PLAIN, 14f));
         caption.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
 
         JPanel bottom = new JPanel(new BorderLayout());
@@ -390,7 +393,7 @@ public class SummaryFrame extends JFrame {
                 lin ? "логарифмический масштаб" : "линейный масштаб");
         btnScale.setSelected(lin);
         btnScale.setFocusable(false);
-        btnScale.setFont(btnScale.getFont().deriveFont(10f));
+        btnScale.setFont(btnScale.getFont().deriveFont(15f));
         btnScale.setToolTipText("Переключить масштаб оси ошибок: "
                 + "логарифмический / линейный");
         btnScale.addActionListener(e -> {
