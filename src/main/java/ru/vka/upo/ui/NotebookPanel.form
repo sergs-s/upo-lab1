@@ -116,14 +116,14 @@
     </Component>
     <Component class="javax.swing.JLabel" name="lblSource">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Числа берутся из строки таблицы результатов №"/>
+        <Property name="text" type="java.lang.String" value="Строка результатов №"/>
       </Properties>
     </Component>
     <Component class="javax.swing.JSpinner" name="spnSourceRow">
     </Component>
     <Component class="javax.swing.JLabel" name="lblDegree">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Степень m, выбранная в пункте а"/>
+        <Property name="text" type="java.lang.String" value="Степень m из п. а"/>
       </Properties>
     </Component>
     <Component class="javax.swing.JSpinner" name="spnDegree">

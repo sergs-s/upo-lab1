@@ -3,6 +3,12 @@ package ru.vka.upo.ui;
 import java.util.Locale;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import javax.swing.AbstractButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.image.BufferedImage;
@@ -70,13 +76,66 @@ public class NotebookPanel extends javax.swing.JPanel {
     }
 
     javax.swing.JPanel screen() {
-        return ScreenLayout.page(this, btnBack, null);
+        JPanel screen = ScreenLayout.page(this, btnBack, null);
+        // После переноса стрелки собираем рабочие области из компонентов формы.
+        removeAll();
+        setLayout(new BorderLayout(0, 4));
+        setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
+        for (AbstractButton button : new AbstractButton[]{btnClear, btnQuantity, btnScale,
+                btnPlot, btnTask, btnHelp, btnReport}) {
+            ScreenLayout.fitCaption(button);
+        }
+
+        JPanel settings = new JPanel(new BorderLayout());
+        JPanel item = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        item.add(lblItem);
+        item.add(cmbItem);
+        JPanel source = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        source.add(lblDegree);
+        source.add(spnDegree);
+        source.add(lblSource);
+        source.add(spnSourceRow);
+        settings.add(item, BorderLayout.WEST);
+        settings.add(source, BorderLayout.EAST);
+        settings.add(lblFixed, BorderLayout.SOUTH);
+        add(settings, BorderLayout.NORTH);
+
+        JPanel views = new JPanel(new GridLayout(1, 2, 6, 0));
+        views.setMinimumSize(new Dimension(0, 180));
+        views.add(ScreenLayout.figure(scrTable, new JLabel("Данные из таблицы результатов")));
+        views.add(ScreenLayout.figure(pnlChart, new JLabel("График по вашим числам")));
+        add(views, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new BorderLayout());
+        pnlTableButtons.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnlChartButtons.setLayout(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        actions.add(pnlTableButtons, BorderLayout.WEST);
+        actions.add(pnlChartButtons, BorderLayout.EAST);
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        tools.add(btnTask);
+        tools.add(btnHelp);
+        tools.add(btnReport);
+        lblCheck.setMinimumSize(new Dimension(0, 0));
+        lblCheck.addPropertyChangeListener("text", e -> lblCheck.setToolTipText(lblCheck.getText()));
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.add(lblCheck, BorderLayout.NORTH);
+        footer.add(tools, BorderLayout.SOUTH);
+        JPanel notes = new JPanel(new BorderLayout(0, 4));
+        notes.add(actions, BorderLayout.NORTH);
+        notes.add(ScreenLayout.figure(scrConclusion, new JLabel("Вывод по пункту")), BorderLayout.CENTER);
+        notes.add(footer, BorderLayout.SOUTH);
+        add(notes, BorderLayout.SOUTH);
+        return screen;
     }
 
     private void customize() {
         cmbItem.setModel(new DefaultComboBoxModel<Object>(Notebook.Item.values()));
 
-        table = new JTable(model);
+        table = new JTable(model) {
+            @Override public boolean getScrollableTracksViewportWidth() {
+                return getParent() != null && getParent().getWidth() >= getMinimumSize().width;
+            }
+        };
         table.setRowHeight(23);
         table.getTableHeader().setReorderingAllowed(false);
         table.setDefaultRenderer(Object.class, new Renderer());
@@ -91,14 +150,12 @@ public class NotebookPanel extends javax.swing.JPanel {
             }
         });
         scrTable.setViewportView(table);
-        scrTable.setBorder(BorderFactory.createTitledBorder(
-                "Выпишите сюда числа из таблицы результатов"));
-
+        scrTable.setBorder(BorderFactory.createEmptyBorder());
+        scrTable.getViewport().setBackground(Color.WHITE);
         pnlChart.setLayout(new BorderLayout());
         pnlChart.add(chart, BorderLayout.CENTER);
-        pnlChart.setBorder(BorderFactory.createTitledBorder("График по вашим числам"));
-
-        scrConclusion.setBorder(BorderFactory.createTitledBorder("Вывод по пункту"));
+        scrConclusion.setBorder(BorderFactory.createEmptyBorder());
+        txtConclusion.setMargin(new java.awt.Insets(3, 6, 3, 6));
         txtConclusion.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
 
         spnDegree.setModel(new SpinnerNumberModel(2, 0, 12, 1));
@@ -154,16 +211,17 @@ public class NotebookPanel extends javax.swing.JPanel {
         // исходных данных, действующих сейчас, и обновляется при каждом
         // показе экрана, то есть и после смены исходных данных
         model.setPage(it, p, quantities());
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+
         for (int i = 0; i < table.getColumnCount(); i++) {
-            table.getColumnModel().getColumn(i).setPreferredWidth(i == 0 ? 60 : 110);
+            javax.swing.table.TableColumn column = table.getColumnModel().getColumn(i);
+            column.setMinWidth(i == 0 ? 55 : 100);
+            column.setPreferredWidth(i == 0 ? 60 : 110);
+            if (i == 0) column.setMaxWidth(85);
         }
         btnQuantity.setVisible(quantities().size() > 1);
         int chosen = owner.getNotebook().getChosenDegree();
-        lblFixed.setText("<html>Меняется " + it.getParameter() + " – "
-                + it.getParameterTitle() + "; " + it.fixedDescription(chosen)
-                + ".&nbsp; По руководству к работе в тетрадь заносятся числа "
-                + "<b>первой строки</b> таблицы результатов.</html>");
+        lblFixed.setText("<html>В пункте " + it.fixedDescription(chosen)
+                + ". Берите данные из <b>первой строки</b> результатов.</html>");
         boolean needDegree = it != Notebook.Item.A;
         lblDegree.setVisible(needDegree);
         spnDegree.setVisible(needDegree);
@@ -710,9 +768,9 @@ public class NotebookPanel extends javax.swing.JPanel {
 
         lblFixed.setText(" ");
 
-        lblSource.setText("Числа берутся из строки таблицы результатов №");
+        lblSource.setText("Строка результатов №");
 
-        lblDegree.setText("Степень m, выбранная в пункте а");
+        lblDegree.setText("Степень m из п. а");
 
         btnClear.setText("Стереть числа пункта");
         btnClear.addActionListener(new java.awt.event.ActionListener() {

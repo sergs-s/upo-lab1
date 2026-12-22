@@ -145,10 +145,10 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             if (!isShowing() && errorDialog != null) errorDialog.setVisible(false);
         });
         pnlPictures.add(pictures, BorderLayout.CENTER);
-        pictures.add(figure(geometry, geometryHeading));
+        pictures.add(ScreenLayout.figure(geometry, geometryHeading));
         javax.swing.JLabel fitHeading = new javax.swing.JLabel("Измерения и аппроксимирующий полином");
         fitHeading.setToolTipText("Аппроксимирующая кривая проведена методом наименьших квадратов.");
-        pictures.add(figure(fit, fitHeading));
+        pictures.add(ScreenLayout.figure(fit, fitHeading));
 
         lblMode.setFont(lblMode.getFont().deriveFont(Font.BOLD));
         lblWrite.setFont(lblWrite.getFont().deriveFont(Font.PLAIN, 15f));
@@ -176,22 +176,6 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     private static final String GROUND_TITLE = "Пролёт объекта над пунктом";
     private static final String AIRBORNE_TITLE = "Пролёт измерителя над объектом";
 
-    private static javax.swing.JPanel figure(javax.swing.JComponent view, javax.swing.JLabel heading) {
-        javax.swing.JPanel panel = new javax.swing.JPanel(new BorderLayout());
-        java.awt.Color rule = new java.awt.Color(0xb9c8d1);
-        panel.setBorder(BorderFactory.createLineBorder(rule));
-        heading.setOpaque(true);
-        heading.setBackground(new java.awt.Color(0xeaf0f4));
-        heading.setForeground(new java.awt.Color(0x203b4d));
-        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 16f));
-        heading.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, rule),
-                BorderFactory.createEmptyBorder(4, 10, 4, 10)));
-        panel.add(heading, BorderLayout.NORTH);
-        panel.add(view, BorderLayout.CENTER);
-        return panel;
-    }
-
     private static final String CAPTION =
             "Динамическая ошибка Δ(t) — разность истинного значения параметра "
             + "(дальности или радиальной скорости) и его оценки при отсутствии шума. "
@@ -216,7 +200,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             plot.setBackground(java.awt.Color.WHITE);
             plot.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
             plot.add(errors);
-            body.add(figure(plot, new javax.swing.JLabel("Ход ошибок по интервалу усреднения")),
+            body.add(ScreenLayout.figure(plot, new javax.swing.JLabel("Ход ошибок по интервалу усреднения")),
                     BorderLayout.CENTER);
 
             javax.swing.JTextArea explanation = new javax.swing.JTextArea(CAPTION, 5, 0);

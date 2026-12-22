@@ -42,6 +42,35 @@ final class ScreenLayout {
         });
     }
 
+    static JPanel figure(JComponent view, JLabel heading) {
+        JPanel panel = new JPanel(new BorderLayout());
+        java.awt.Color rule = new java.awt.Color(0xb9c8d1);
+        panel.setBorder(BorderFactory.createLineBorder(rule));
+        heading.setOpaque(true);
+        heading.setBackground(new java.awt.Color(0xeaf0f4));
+        heading.setForeground(new java.awt.Color(0x203b4d));
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 16f));
+        heading.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, rule),
+                BorderFactory.createEmptyBorder(4, 10, 4, 10)));
+        panel.add(heading, BorderLayout.NORTH);
+        panel.add(view, BorderLayout.CENTER);
+        return panel;
+    }
+
+    // Запас на округление ширины букв при дробном масштабе Windows.
+    static void fitCaption(AbstractButton button) {
+        sizeCaption(button);
+        button.addPropertyChangeListener("text", e -> sizeCaption(button));
+    }
+
+    private static void sizeCaption(AbstractButton button) {
+        button.setPreferredSize(null);
+        Dimension size = button.getPreferredSize();
+        size.width += 18;
+        button.setPreferredSize(size);
+    }
+
     static JPanel page(JPanel body, JButton back, JButton forward) {
         JPanel page = new JPanel(new BorderLayout());
         JPanel bar = new JPanel(new BorderLayout());
@@ -73,6 +102,7 @@ final class ScreenLayout {
         button.setToolTipText(button.getText());
         button.addPropertyChangeListener("text", e -> button.setToolTipText(button.getText()));
         position(bar, button, right);
+        fitCaption(button);
     }
 
     static void position(JPanel bar, JButton button, boolean right) {

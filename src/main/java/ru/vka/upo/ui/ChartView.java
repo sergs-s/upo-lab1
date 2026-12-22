@@ -247,14 +247,14 @@ public class ChartView extends ZoomPanel {
                 xs.add(logarithmic ? xlo * Math.pow(xhi / xlo, f) : xlo + f * (xhi - xlo));
             }
         }
-        int previous = screen ? 60 : 50;
+        int previous = screen ? 68 : 50;
         for (double v : xs) {
             int x = (int) Math.round(xOf(v, xlo, xhi, left, right));
             String s = screen && horizontal.span < 1
                     ? label(v, logarithmic ? v * Math.expm1(Math.log(xhi / xlo) / 4) : (xhi - xlo) / 4)
                     : tick(v);
             int width = g.getFontMetrics().stringWidth(s);
-            int at = Math.min(w - width - 2, Math.max(screen ? 60 : 52, x - width / 2));
+            int at = Math.min(w - width - 2, Math.max(screen ? 68 : 52, x - width / 2));
             g.drawLine(x, bottom, x, bottom + 3);
             if (at >= previous) {
                 g.drawString(s, at, bottom + 16);
