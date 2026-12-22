@@ -165,6 +165,30 @@ public final class IntervalScenario {
         f.showCard(MainFrame.CARD_RESULT);
         check(label(results, "lblMode").contains("M0 = 25"), "Показ фактического M0");
         teacher(f);
+        exitPosition(f);
+    }
+
+    private static void exitPosition(MainFrame f) throws Exception {
+        JButton exit = (JButton) field(f, "btnExit");
+        java.awt.Point margin = null;
+        for (int width : new int[]{1000, 1280, 1920}) {
+            f.setSize(width, width == 1000 ? 640 : width == 1280 ? 760 : 1080);
+            for (String card : new String[]{MainFrame.CARD_LOGIN, MainFrame.CARD_WELCOME,
+                    MainFrame.CARD_TEST, MainFrame.CARD_INPUT, MainFrame.CARD_RESULT,
+                    MainFrame.CARD_NOTEBOOK, MainFrame.CARD_TEACHER}) {
+                f.showCard(card);
+                for (String status : new String[]{"", String.join("", java.util.Collections.nCopies(80, "Статус "))}) {
+                    f.setStatus(status);
+                    f.validate();
+                    java.awt.Point gap = new java.awt.Point(f.getContentPane().getWidth() - exit.getX()
+                            - exit.getWidth(), f.getContentPane().getHeight() - exit.getY() - exit.getHeight());
+                    if (margin == null) margin = gap;
+                    check(exit.isShowing() && margin.equals(gap) && gap.x >= 0 && gap.x < 50
+                            && gap.y >= 0 && gap.y < 50, "Положение выхода " + card + " " + width);
+                }
+            }
+        }
+        System.out.println("Выход, отступы справа и снизу: " + margin);
     }
 
     private static void navigation(MainFrame f, Object panel, String back, String forward)

@@ -613,7 +613,7 @@ public class TeacherPanel extends javax.swing.JPanel {
             }
         });
 
-        btnBack.setText("Выйти");
+        btnBack.setText("К экрану входа");
         btnBack.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 btnBackActionPerformed(evt);

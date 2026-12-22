@@ -185,7 +185,7 @@
     </Component>
     <Component class="javax.swing.JButton" name="btnBack">
       <Properties>
-        <Property name="text" type="java.lang.String" value="&#x412;&#x44b;&#x439;&#x442;&#x438;"/>
+        <Property name="text" type="java.lang.String" value="&#x41a; &#x44d;&#x43a;&#x440;&#x430;&#x43d;&#x443; &#x432;&#x445;&#x43e;&#x434;&#x430;"/>
       </Properties>
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnBackActionPerformed"/>
