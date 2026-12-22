@@ -69,34 +69,34 @@
           <Group type="103" groupAlignment="0" attributes="0">
             <Group type="102" alignment="0" attributes="0">
               <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
-              <Component id="btnErrors" min="-2" max="-2" attributes="0"/>
-              <EmptySpace max="-2" attributes="0"/>
               <Component id="btnModeParams" min="-2" max="-2" attributes="0"/>
+              <EmptySpace max="-2" attributes="0"/>
+              <Component id="btnErrors" min="-2" max="-2" attributes="0"/>
             </Group>
           </Group>
         </DimensionLayout>
         <DimensionLayout dim="1">
           <Group type="103" groupAlignment="0" attributes="0">
-            <Component id="btnErrors" alignment="0" min="-2" max="-2" attributes="0"/>
             <Component id="btnModeParams" alignment="0" min="-2" max="-2" attributes="0"/>
+            <Component id="btnErrors" alignment="0" min="-2" max="-2" attributes="0"/>
           </Group>
         </DimensionLayout>
       </Layout>
       <SubComponents>
-        <Component class="javax.swing.JButton" name="btnErrors">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="График ошибок"/>
-          </Properties>
-          <Events>
-            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnErrorsActionPerformed"/>
-          </Events>
-        </Component>
         <Component class="javax.swing.JButton" name="btnModeParams">
           <Properties>
             <Property name="text" type="java.lang.String" value="Параметры режима обработки"/>
           </Properties>
           <Events>
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnModeParamsActionPerformed"/>
+          </Events>
+        </Component>
+        <Component class="javax.swing.JButton" name="btnErrors">
+          <Properties>
+            <Property name="text" type="java.lang.String" value="График ошибок"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnErrorsActionPerformed"/>
           </Events>
         </Component>
       </SubComponents>

@@ -82,7 +82,8 @@ public class ErrorView extends ZoomPanel {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(getFont().deriveFont(Font.PLAIN, 16f));
 
         ErrorProfile p = profile;
         if (p == null) {
@@ -103,7 +104,7 @@ public class ErrorView extends ZoomPanel {
 
         int left = 71;
         int right = getWidth() - 12;
-        int top = 42;
+        int top = 62;
         int bottom = getHeight() - 74;
 
         double t0 = p.getWindowStart();
@@ -151,7 +152,7 @@ public class ErrorView extends ZoomPanel {
         String note = String.format(Locale.ROOT,
                 speed ? "в привязке: |Δ| = %s м/с, σ = %s м/с" : "в привязке: |Δ| = %s м, σ = %s м",
                 fmt(Math.abs(dyn(p, p.getAnchorTime()))), fmt(sig(p, p.getAnchorTime())));
-        text(g, note, 4, 32, getWidth() - 8);
+        text(g, note, 4, 43, getWidth() - 8);
         java.awt.Shape clip = g.getClip();
         g.clipRect(left, top, right - left + 1, bottom - top + 1);
         Path2D.Double band = new Path2D.Double();
@@ -209,7 +210,7 @@ public class ErrorView extends ZoomPanel {
             g.draw(new Line2D.Double(xa, top, xa, bottom));
             g.setStroke(new BasicStroke(1f));
             g.fill(new Ellipse2D.Double(xa - 3.5, ya - 3.5, 7, 7));
-            g.drawString("привязка", (float) Math.min(xa + 4, right - 75), (float) (top + 14));
+            g.drawString("привязка", (float) Math.min(xa + 4, right - 87), (float) (top + 16));
         }
         g.setClip(clip);
 
@@ -252,7 +253,7 @@ public class ErrorView extends ZoomPanel {
         int w = 10 + g.getFontMetrics().stringWidth(text);
         if (pen[0] > right - w) {
             pen[0] = 5;
-            pen[1] += 17;
+            pen[1] += 20;
         }
         g.setColor(color);
         g.fill(new Ellipse2D.Double(pen[0], pen[1] - 4, 6, 6));

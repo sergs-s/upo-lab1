@@ -55,7 +55,7 @@ public final class MathFigures {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
                 RenderingHints.VALUE_STROKE_PURE);
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         return g;
     }
 
@@ -70,12 +70,12 @@ public final class MathFigures {
         g.draw(new Line2D.Double(x0, y1, x0 - 4, y1 + 7));
         g.draw(new Line2D.Double(x0, y1, x0 + 4, y1 + 7));
         g.setStroke(new BasicStroke(1f));
-        g.setFont(new Font(Font.SERIF, Font.ITALIC, 15));
+        g.setFont(new Font(Font.SERIF, Font.ITALIC, 18));
         if (!xName.isEmpty()) {
             g.drawString(xName, x1 - 4, y0 + 18);
         }
         g.drawString(yName, x0 - 24, y1 - 6);
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
     }
 
     /**
@@ -84,7 +84,7 @@ public final class MathFigures {
      */
     private static int legend(Graphics2D g, int x, int y, int maxX, Color[] colors,
             String[] titles) {
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         int cx = x;
         int cy = y;
         for (int i = 0; i < colors.length; i++) {
@@ -92,7 +92,7 @@ public final class MathFigures {
             if (cx > x && cx + need > maxX) {
                 // очередное обозначение не помещается: переносим на строку ниже
                 cx = x;
-                cy += 20;
+                cy += 24;
             }
             g.setColor(colors[i]);
             g.setStroke(new BasicStroke(3f));
@@ -108,7 +108,7 @@ public final class MathFigures {
     /** Пояснение под рисунком; длинная строка переносится по словам. */
     private static void note(Graphics2D g, String text, int x, int y, int maxX) {
         g.setColor(Color.DARK_GRAY);
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         StringBuilder line = new StringBuilder();
         int cy = y;
         for (String word : text.split(" ")) {
@@ -116,7 +116,7 @@ public final class MathFigures {
             if (g.getFontMetrics().stringWidth(candidate) > maxX - x && line.length() > 0) {
                 g.drawString(line.toString(), x, cy);
                 line = new StringBuilder(word);
-                cy += 18;
+                cy += 23;
             } else {
                 line = new StringBuilder(candidate);
             }
@@ -134,7 +134,7 @@ public final class MathFigures {
      */
     public static BufferedImage average() {
         int w = 660;
-        int h = 320;
+        int h = 368;
         BufferedImage img = canvas(w, h);
         Graphics2D g = start(img);
         int x0 = 60;
@@ -163,10 +163,10 @@ public final class MathFigures {
             g.fill(new Ellipse2D.Double(xs[i] - 4, ym - 4, 8, 8));
         }
 
-        int ly = legend(g, x0, y0 + 30, x1, new Color[] {POINT, CURVE},
+        int ly = legend(g, x0, y0 + 40, x1, new Color[] {POINT, CURVE},
                 new String[] {"измерения", "оценка – среднее арифметическое"});
         note(g, "прямая горизонтальна: движения объекта такая модель "
-                + "не учитывает вовсе", x0, ly + 24, x1);
+                + "не учитывает вовсе", x0, ly + 30, x1);
         g.dispose();
         return img;
     }
@@ -179,7 +179,7 @@ public final class MathFigures {
      */
     public static BufferedImage residuals() {
         int w = 660;
-        int h = 350;
+        int h = 354;
         BufferedImage img = canvas(w, h);
         Graphics2D g = start(img);
         int x0 = 60;
@@ -216,16 +216,16 @@ public final class MathFigures {
             g.setColor(POINT);
             g.fill(new Ellipse2D.Double(xs[i] - 4, ym - 4, 8, 8));
             g.setColor(RESIDUAL);
-            g.setFont(new Font(Font.SERIF, Font.ITALIC, 14));
+            g.setFont(new Font(Font.SERIF, Font.ITALIC, 18));
             // подпись отклонения ставится со стороны, свободной от кривой
-            float ty = (float) ((yc + ym) / 2 + 5);
+            float ty = (float) (ym + (dy[i] > 0 ? 9 : 0));
             g.drawString("Δ" + (i + 1), (float) (xs[i] + 7), ty);
         }
 
-        int ly = legend(g, x0, y0 + 30, x1, new Color[] {POINT, CURVE, RESIDUAL},
+        int ly = legend(g, x0, y0 + 40, x1, new Color[] {POINT, CURVE, RESIDUAL},
                 new String[] {"измерения", "аппроксимирующая кривая",
                     "отклонения Δi"});
-        note(g, "J = Δ1² + Δ2² + … + ΔN²  →  наименьшее", x0, ly + 24, x1);
+        note(g, "J = Δ1² + Δ2² + … + ΔN²  →  наименьшее", x0, ly + 30, x1);
         g.dispose();
         return img;
     }
@@ -248,7 +248,7 @@ public final class MathFigures {
      */
     public static BufferedImage minimum() {
         int w = 660;
-        int h = 360;
+        int h = 408;
         BufferedImage img = canvas(w, h);
         Graphics2D g = start(img);
         int x0 = 70;
@@ -289,14 +289,14 @@ public final class MathFigures {
         g.fill(new Ellipse2D.Double(xm - 5, ym - 5, 10, 10));
 
         g.setColor(Color.DARK_GRAY);
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 15));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         g.drawString("α*", (float) (xm - 9), (float) (y0 + 18));
 
         int ly = legend(g, x0, y0 + 40, x1, new Color[] {CURVE, ACCENT},
                 new String[] {"сумма квадратов отклонений J(α)",
                     "касательная в минимуме: dJ/dα = 0"});
         note(g, "J квадратична по искомым коэффициентам, поэтому минимум "
-                + "единственный", x0, ly + 24, x1);
+                + "единственный", x0, ly + 30, x1);
         g.dispose();
         return img;
     }
@@ -309,7 +309,7 @@ public final class MathFigures {
      */
     public static BufferedImage components() {
         int w = 660;
-        int h = 375;
+        int h = 423;
         BufferedImage img = canvas(w, h);
         Graphics2D g = start(img);
         int x0 = 60;
@@ -372,7 +372,7 @@ public final class MathFigures {
                 10f, new float[] {4f, 4f}, 0f));
         g.draw(new Line2D.Double(xa, y1 + 8, xa, y0));
         g.setStroke(new BasicStroke(1f));
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 13));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         g.drawString("момент привязки", (float) (xa - 22), (float) (y1 + 4));
 
         g.setColor(DYNAMIC);
@@ -381,10 +381,10 @@ public final class MathFigures {
         bar(g, xa, yTruth);
         bar(g, xa, yFit);
         g.setStroke(new BasicStroke(1f));
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         // подпись ставится над размерным отрезком, в стороне от линий
-        g.drawString("ERD", (float) (xa - 14),
-                (float) (Math.min(yTruth, yFit) - 8));
+        g.drawString("ERD", (float) (xa + 6),
+                (float) (Math.min(yTruth, yFit) - 20));
 
         double xr = xe - 95;
         double top = a + b * xr + shift[0] + tilt[0] * (xr - xa);
@@ -397,11 +397,11 @@ public final class MathFigures {
         g.setStroke(new BasicStroke(1f));
         g.drawString("ERS", (float) (xr - 12), (float) (Math.min(top, low) - 8));
 
-        int ly = legend(g, x0, y0 + 30, x1, new Color[] {TRUTH, CURVE, DYNAMIC},
+        int ly = legend(g, x0, y0 + 40, x1, new Color[] {TRUTH, CURVE, DYNAMIC},
                 new String[] {"истинная дальность", "полином (три опыта)",
                     "ERD в момент привязки"});
         note(g, "ERD не зависит от шума, ERS – от траектории; "
-                + "полная ошибка складывается из их квадратов", x0, ly + 24, x1);
+                + "полная ошибка складывается из их квадратов", x0, ly + 30, x1);
         g.dispose();
         return img;
     }
@@ -424,7 +424,7 @@ public final class MathFigures {
      */
     public static BufferedImage sketch() {
         int w = 660;
-        int h = 380;
+        int h = 368;
         BufferedImage img = canvas(w, h);
         Graphics2D g = start(img);
         int x0 = 70;
@@ -476,14 +476,14 @@ public final class MathFigures {
         g.fill(new Ellipse2D.Double(best - 4.5, y0 - bestValue - 4.5, 9, 9));
 
         g.setColor(Color.DARK_GRAY);
-        g.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
         g.drawString("параметр режима обработки  (m, Δt, N или M0)",
-                (float) (x0 + 170), (float) (y0 + 20));
+                (float) (x0 + 115), (float) (y0 + 24));
 
-        int ly = legend(g, x0, y0 + 40, x1, new Color[] {POINT, ACCENT, CURVE},
+        int ly = legend(g, x0, y0 + 53, x1, new Color[] {POINT, ACCENT, CURVE},
                 new String[] {"ERD – динамическая", "ERS – случайная",
                     "ER – полная"});
-        note(g, "наилучший режим – там, где полная ошибка наименьшая", x0, ly + 24, x1);
+        note(g, "наилучший режим – там, где полная ошибка наименьшая", x0, ly + 30, x1);
         g.dispose();
         return img;
     }

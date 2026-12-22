@@ -159,6 +159,14 @@ final class ZoomCheck {
                 check(viewport.getViewSize().height <= viewport.getHeight() || viewport.getViewPosition().y > old);
                 viewport.setViewPosition(new Point(0, old));
             }
+            Component left = ((Component) field(results, "geometry")).getParent();
+            Component right = fit.getParent();
+            check(left.getY() == right.getY() && left.getHeight() == right.getHeight());
+            Component flight = (Component) field(results, "geometry");
+            check(flight.getY() == fit.getY() && flight.getHeight() == fit.getHeight()
+                    && Math.abs(flight.getWidth() - fit.getWidth()) <= 1);
+            check(((JButton) field(results, "btnModeParams")).getX()
+                    < ((JButton) field(results, "btnErrors")).getX());
             exercise(fit);
             check(errors.horizontal.span == 1);
             exercise(errors);

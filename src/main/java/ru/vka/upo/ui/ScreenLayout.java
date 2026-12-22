@@ -9,17 +9,6 @@ final class ScreenLayout {
     private ScreenLayout() {}
 
     static void fonts() {
-        Font buttons = new Font("Arial", Font.BOLD, 16);
-        if (!buttons.getFamily().equalsIgnoreCase("Arial")) {
-            buttons = new Font(Font.SANS_SERIF, Font.BOLD, 16);
-        }
-        Font numbers = new Font("Consolas", Font.PLAIN, 16);
-        if (!numbers.getFamily().equalsIgnoreCase("Consolas")) {
-            numbers = new Font(Font.MONOSPACED, Font.PLAIN, 16);
-        }
-        UIManager.put("Table.font", new FontUIResource(numbers));
-        UIManager.put("Button.font", new FontUIResource(buttons));
-        UIManager.put("ToggleButton.font", new FontUIResource(buttons));
         for (Object key : UIManager.getLookAndFeelDefaults().keySet().toArray()) {
             if (!key.toString().endsWith(".font")) continue;
             Font font = UIManager.getFont(key);

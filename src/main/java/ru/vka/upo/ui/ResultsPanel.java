@@ -53,7 +53,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     private final Model model = new Model();
     private JTable table;
     /** Рамка чертежа: её заголовок зависит от вида измерителя. */
-    private javax.swing.border.TitledBorder geometryBorder;
+    private final javax.swing.JLabel geometryHeading = new javax.swing.JLabel(ResultsPanel.GROUND_TITLE);
 
     private InputData data;
     private Trajectory trajectory;
@@ -145,12 +145,10 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             if (!isShowing() && errorDialog != null) errorDialog.setVisible(false);
         });
         pnlPictures.add(pictures, BorderLayout.CENTER);
-        javax.swing.JPanel geometryPanel = new javax.swing.JPanel(new BorderLayout());
-        geometryBorder = BorderFactory.createTitledBorder(GROUND_TITLE);
-        geometryPanel.setBorder(geometryBorder);
-        geometryPanel.add(geometry, BorderLayout.CENTER);
-        pictures.add(geometryPanel);
-        pictures.add(wrap(fit, "Измерения и аппроксимирующий полином"));
+        pictures.add(figure(geometry, geometryHeading));
+        javax.swing.JLabel fitHeading = new javax.swing.JLabel("Измерения и аппроксимирующий полином");
+        fitHeading.setToolTipText("Аппроксимирующая кривая проведена методом наименьших квадратов.");
+        pictures.add(figure(fit, fitHeading));
 
         lblMode.setFont(lblMode.getFont().deriveFont(Font.BOLD));
         lblWrite.setFont(lblWrite.getFont().deriveFont(Font.PLAIN, 15f));
@@ -178,14 +176,20 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     private static final String GROUND_TITLE = "Пролёт объекта над пунктом";
     private static final String AIRBORNE_TITLE = "Пролёт измерителя над объектом";
 
-    private static javax.swing.JPanel wrap(javax.swing.JComponent view, String title) {
-        javax.swing.JPanel p = new javax.swing.JPanel(new BorderLayout());
-        p.setBorder(BorderFactory.createEtchedBorder());
-        javax.swing.JLabel heading = new javax.swing.JLabel("<html>" + title + "</html>");
-        heading.setToolTipText("Аппроксимирующая кривая проведена методом наименьших квадратов.");
-        p.add(heading, BorderLayout.NORTH);
-        p.add(view, BorderLayout.CENTER);
-        return p;
+    private static javax.swing.JPanel figure(javax.swing.JComponent view, javax.swing.JLabel heading) {
+        javax.swing.JPanel panel = new javax.swing.JPanel(new BorderLayout());
+        java.awt.Color rule = new java.awt.Color(0xb9c8d1);
+        panel.setBorder(BorderFactory.createLineBorder(rule));
+        heading.setOpaque(true);
+        heading.setBackground(new java.awt.Color(0xeaf0f4));
+        heading.setForeground(new java.awt.Color(0x203b4d));
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 16f));
+        heading.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, rule),
+                BorderFactory.createEmptyBorder(4, 10, 4, 10)));
+        panel.add(heading, BorderLayout.NORTH);
+        panel.add(view, BorderLayout.CENTER);
+        return panel;
     }
 
     private static final String CAPTION =
@@ -201,27 +205,45 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         if (lastRow == null) return;
         if (errorDialog == null) {
             errorDialog = new javax.swing.JDialog(owner, "Ход ошибок по интервалу усреднения", false);
-            javax.swing.JPanel body = new javax.swing.JPanel(new BorderLayout());
+            javax.swing.JPanel body = new javax.swing.JPanel(new BorderLayout(0, 12));
+            body.setBackground(new java.awt.Color(0xf5f7f9));
+            body.setBorder(BorderFactory.createEmptyBorder(16, 18, 14, 18));
+            errorDetails.setFont(getFont().deriveFont(Font.PLAIN, 16f));
+            errorDetails.setForeground(new java.awt.Color(0x243d50));
             body.add(errorDetails, BorderLayout.NORTH);
-            body.add(errors, BorderLayout.CENTER);
-            javax.swing.JTextArea explanation = new javax.swing.JTextArea(CAPTION, 6, 0);
-            explanation.setFont(lblWrite.getFont());
+
+            javax.swing.JPanel plot = new javax.swing.JPanel(new BorderLayout());
+            plot.setBackground(java.awt.Color.WHITE);
+            plot.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
+            plot.add(errors);
+            body.add(figure(plot, new javax.swing.JLabel("Ход ошибок по интервалу усреднения")),
+                    BorderLayout.CENTER);
+
+            javax.swing.JTextArea explanation = new javax.swing.JTextArea(CAPTION, 5, 0);
+            explanation.setFont(getFont().deriveFont(Font.PLAIN, 16f));
+            explanation.setForeground(new java.awt.Color(0x304353));
             explanation.setEditable(false);
             explanation.setLineWrap(true);
             explanation.setWrapStyleWord(true);
-            explanation.setOpaque(false);
-            javax.swing.JPanel footer = new javax.swing.JPanel(new BorderLayout());
+            explanation.setBackground(body.getBackground());
+            javax.swing.JPanel footer = new javax.swing.JPanel(new BorderLayout(0, 10));
+            footer.setOpaque(false);
             javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(explanation);
             scroll.setBorder(null);
             footer.add(scroll, BorderLayout.CENTER);
             javax.swing.JButton close = new javax.swing.JButton("Закрыть");
+            close.setMargin(new java.awt.Insets(5, 22, 5, 22));
             close.addActionListener(e -> errorDialog.setVisible(false));
-            javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
+            javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
+            buttons.setOpaque(false);
             buttons.add(close);
             footer.add(buttons, BorderLayout.SOUTH);
             body.add(footer, BorderLayout.SOUTH);
+            errorDialog.getRootPane().registerKeyboardAction(e -> errorDialog.setVisible(false),
+                    javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                    javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
             errorDialog.setContentPane(body);
-            errorDialog.setMinimumSize(new java.awt.Dimension(560, 440));
+            errorDialog.setMinimumSize(new java.awt.Dimension(640, 520));
             errorDialog.setSize(Math.min(owner.getWidth(), 940), Math.min(owner.getHeight(), 660));
             errorDialog.setLocationRelativeTo(owner);
         }
@@ -313,7 +335,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             pnlModeButtons.revalidate();
         }
         boolean speed = showsSpeed();
-        geometryBorder.setTitle(data.getMeasurer() == InputData.Measurer.AIRBORNE
+        geometryHeading.setText(data.getMeasurer() == InputData.Measurer.AIRBORNE
                 ? AIRBORNE_TITLE : GROUND_TITLE);
         pnlPictures.repaint();
         geometry.show(data, trajectory, lastRow.getTime());
@@ -328,7 +350,7 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         lblWrite.setText(writeHint(data.getMeasured()).replace("</html>", lastRow.isInsideInterval()
                 ? "</html>" : " Выборка выходит за интервал измерений.</html>"));
         errorDetails.setText(String.format(Locale.ROOT,
-                "<html>Строка %d · %s · t = %s с · m = %d · N = %d · Δt = %s с · M0 = %d</html>",
+                "<html><b>Строка %d · %s</b> &nbsp; | &nbsp; t = %s с &nbsp; m = %d &nbsp; N = %d &nbsp; Δt = %s с &nbsp; M0 = %d</html>",
                 table.getSelectedRow() + 1, speed ? "радиальная скорость" : "дальность",
                 num(lastRow.getTime()), data.getDegree(), data.getSampleSize(), num(data.getStep()), data.getAnchor()));
     }
@@ -586,8 +608,8 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
         lblMode = new javax.swing.JLabel();
         pnlModeButtons = new javax.swing.JPanel();
-        btnErrors = new javax.swing.JButton();
         btnModeParams = new javax.swing.JButton();
+        btnErrors = new javax.swing.JButton();
         scrTable = new javax.swing.JScrollPane();
         lblWrite = new javax.swing.JLabel();
         pnlPictures = new javax.swing.JPanel();
@@ -598,17 +620,17 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
         lblMode.setText("Режим обработки");
 
-        btnErrors.setText("График ошибок");
-        btnErrors.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnErrorsActionPerformed(evt);
-            }
-        });
-
         btnModeParams.setText("Параметры режима обработки");
         btnModeParams.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 btnModeParamsActionPerformed(evt);
+            }
+        });
+
+        btnErrors.setText("График ошибок");
+        btnErrors.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnErrorsActionPerformed(evt);
             }
         });
 
@@ -618,14 +640,14 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             pnlModeButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(pnlModeButtonsLayout.createSequentialGroup()
                 .addGap(0, 0, Short.MAX_VALUE)
-                .addComponent(btnErrors, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(btnModeParams, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(btnModeParams, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addComponent(btnErrors, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
         pnlModeButtonsLayout.setVerticalGroup(
             pnlModeButtonsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(btnErrors, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
             .addComponent(btnModeParams, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+            .addComponent(btnErrors, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
         );
 
         javax.swing.GroupLayout pnlPicturesLayout = new javax.swing.GroupLayout(pnlPictures);

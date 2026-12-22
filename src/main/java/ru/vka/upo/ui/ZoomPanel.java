@@ -172,7 +172,7 @@ abstract class ZoomPanel extends JPanel {
 
     final void timeAxes(Graphics2D g, String unit, double a, double b, double lo, double hi) {
         int left = plot.x, right = left + plot.width, bottom = plot.y + plot.height;
-        int count = Math.max(1, Math.min(4, plot.height / 15));
+        int count = Math.max(1, Math.min(4, plot.height / 20));
         for (int k = 0; k <= count; k++) {
             int y = plot.y + plot.height * k / count;
             g.setColor(k == count ? Color.GRAY : new Color(0xeeeeee));

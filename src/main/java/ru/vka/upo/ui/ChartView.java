@@ -141,7 +141,8 @@ public class ChartView extends ZoomPanel {
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
         Graphics2D g = (Graphics2D) g0.create();
-        g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(getFont().deriveFont(Font.PLAIN, 16f));
         draw(g, getWidth(), getHeight(), true);
         g.dispose();
     }
@@ -162,7 +163,7 @@ public class ChartView extends ZoomPanel {
 
         int left = 66;
         int right = w - 14;
-        int top = 30;
+        int top = screen ? 38 : 30;
         int bottom = h - 56;
 
         double xlo = Double.MAX_VALUE;
@@ -210,9 +211,10 @@ public class ChartView extends ZoomPanel {
         }
 
         // оси и сетка
+        int divisions = Math.min(5, Math.max(1, (bottom - top) / 20));
         g.setColor(GRID);
-        for (int k = 1; k < 5; k++) {
-            int y = top + (bottom - top) * k / 5;
+        for (int k = 1; k < divisions; k++) {
+            int y = top + (bottom - top) * k / divisions;
             g.draw(new Line2D.Double(left, y, right, y));
         }
         g.setColor(AXIS);
@@ -220,12 +222,12 @@ public class ChartView extends ZoomPanel {
         g.draw(new Line2D.Double(left, bottom, right, bottom));
 
         g.setColor(Color.DARK_GRAY);
-        for (int k = 0; k <= 5; k++) {
-            int y = top + (bottom - top) * k / 5;
+        for (int k = 0; k <= divisions; k++) {
+            int y = top + (bottom - top) * k / divisions;
             double v = logY
-                    ? Math.pow(10, Math.log10(yhi) - (Math.log10(yhi) - Math.log10(ylo)) * k / 5)
-                    : yhi - (yhi - ylo) * k / 5;
-            double step = logY ? v * Math.expm1(Math.log(yhi / ylo) / 5) : (yhi - ylo) / 5;
+                    ? Math.pow(10, Math.log10(yhi) - (Math.log10(yhi) - Math.log10(ylo)) * k / divisions)
+                    : yhi - (yhi - ylo) * k / divisions;
+            double step = logY ? v * Math.expm1(Math.log(yhi / ylo) / divisions) : (yhi - ylo) / divisions;
             text(g, label(v, step), 4, y + 4, left - 9);
         }
         text(g, yTitle, screen ? 55 : 4, 15, w - 115);

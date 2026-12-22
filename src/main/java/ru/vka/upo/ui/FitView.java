@@ -63,7 +63,8 @@ public class FitView extends ZoomPanel {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(getFont().deriveFont(Font.PLAIN, 16f));
 
         Realization r = realization;
         if (r == null) {
@@ -85,7 +86,7 @@ public class FitView extends ZoomPanel {
 
         int left = 71;
         int right = getWidth() - 12;
-        int top = 29;
+        int top = 38;
         int bottom = getHeight() - 74;
 
         double[] t = r.getTime();
@@ -177,7 +178,7 @@ public class FitView extends ZoomPanel {
                     10f, new float[] {3f, 3f}, 0f));
             g.draw(new Line2D.Double(xa, top, xa, bottom));
             g.setStroke(new BasicStroke(1f));
-            g.drawString("привязка", (float) Math.min(xa + 4, right - 75), (float) (top + 14));
+            g.drawString("привязка", (float) Math.min(xa + 4, right - 87), (float) (top + 16));
         }
         g.setClip(clip);
 

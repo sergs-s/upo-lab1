@@ -67,10 +67,11 @@ public class GeometryView extends JPanel {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setFont(getFont().deriveFont(Font.PLAIN, 14f));
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(getFont().deriveFont(Font.PLAIN, 16f));
 
         if (!(trajectory instanceof Trajectory.Orbital)) {
-            g.setColor(Color.GRAY);
+            g.setColor(Color.DARK_GRAY);
             g.drawString("Чертёж появится после расчёта", 12, getHeight() / 2);
             g.dispose();
             return;
@@ -82,7 +83,7 @@ public class GeometryView extends JPanel {
         int left = 12;
         int right = w - 12;
         int top = 20;
-        int bottom = h - 44;
+        int bottom = h - 48;
 
         // Поверхность Земли: дуга с заметным, но небольшим прогибом.
         double halfWidth = (right - left) / 2.0;
@@ -141,7 +142,7 @@ public class GeometryView extends JPanel {
             g.draw(new Line2D.Double(px, py, ox, oy));
             g.setColor(ORBIT);
             g.fill(new Ellipse2D.Double(ox - 2.5, oy - 2.5, 5, 5));
-            g.setColor(Color.GRAY);
+            g.setColor(Color.DARK_GRAY);
             int tw = g.getFontMetrics().stringWidth(titles[i]);
             double tx = Math.max(left, Math.min(ox - tw / 2.0, right - tw));
             g.drawString(titles[i], (float) tx, (float) (oy - 8));
@@ -162,20 +163,29 @@ public class GeometryView extends JPanel {
         // Подписи
         double range = trajectory.range(currentTime);
         g.setColor(RANGE_LINE);
-        g.drawString(String.format(Locale.ROOT, "R = %.1f км", range / 1000.0),
-                (float) ((px + ox) / 2 + 8), (float) ((py + oy) / 2));
+        String distance = String.format(Locale.ROOT, "R = %.1f км", range / 1000.0);
+        double middle = (px + ox) / 2;
+        g.drawString(distance, (float) (ox > px ? middle - g.getFontMetrics().stringWidth(distance) - 10
+                : middle + 10), (float) ((py + oy) / 2 - 5));
         // при бортовом измерителе он и объект меняются местами: измеритель
         // на КА (точка на орбите), объект – на поверхности Земли
         boolean airborne = data.getMeasurer() == InputData.Measurer.AIRBORNE;
         g.setColor(OBJECT);
-        g.drawString(airborne ? "измеритель" : "объект", (float) (ox + 9), (float) (oy + 15));
+        String object = airborne ? "измеритель" : "объект";
+        int width = g.getFontMetrics().stringWidth(object);
+        double labelX = ox > px ? ox + 6 : ox - width - 6;
+        g.drawString(object, (float) Math.max(6, Math.min(w - width - 6, labelX)), (float) (oy + 22));
         g.setColor(Color.DARK_GRAY);
-        g.drawString(airborne ? "объект" : "пункт", (float) (px + 9), (float) (py + 4));
+        g.drawString(airborne ? "объект" : "пункт", (float) (px + 9), (float) (py + 17));
 
-        g.setColor(Color.GRAY);
+        g.setColor(new Color(0xeaf0f4));
+        g.fillRect(0, h - 41, w, 41);
+        g.setColor(new Color(0xb9c8d1));
+        g.drawLine(0, h - 41, w, h - 41);
+        g.setColor(Color.DARK_GRAY);
         drawFitted(g, String.format(Locale.ROOT, "H = %.0f км, до трассы %.0f км, t = %.1f с",
-                data.getOrbitHeight(), data.getTrackDistance(), currentTime), 8, h - 18, w - 16);
-        drawFitted(g, "высота орбиты показана в условном масштабе, углы – в верном",
+                data.getOrbitHeight(), data.getTrackDistance(), currentTime), 8, h - 24, w - 16);
+        drawFitted(g, "Масштаб высоты условный, углы сохранены",
                 8, h - 5, w - 16);
         g.dispose();
     }
