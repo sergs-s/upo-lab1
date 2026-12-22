@@ -154,7 +154,9 @@ public class SmoothingFrame extends JFrame {
         top.add(flightBlock);
         top.add(chartBlock);
 
-        table.setRowHeight(27);
+        table.setFont(table.getFont().deriveFont(14f));
+        table.getTableHeader().setFont(table.getTableHeader().getFont().deriveFont(14f));
+        table.setRowHeight(23);
         table.setAutoCreateRowSorter(false);
         table.getTableHeader().setReorderingAllowed(false);
         table.setDefaultRenderer(Object.class, new Renderer());

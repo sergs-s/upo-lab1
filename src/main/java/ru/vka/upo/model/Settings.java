@@ -7,6 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Properties;
 
 /**
@@ -124,6 +127,43 @@ public final class Settings {
     public static String get(String key, String fallback) {
         String v = props().getProperty(key);
         return v == null || v.trim().isEmpty() ? fallback : v.trim();
+    }
+
+    private static String dimension(String text, String key, int value) {
+        Matcher line = Pattern.compile("(?m)^[ \\t]*" + Pattern.quote(key)
+                + "(?:[ \\t]*[=:][ \\t]*|[ \\t]+).*?$").matcher(text);
+        String entry = key + " = " + value;
+        if (line.find()) return line.replaceAll(entry);
+        String eol = text.contains("\r\n") ? "\r\n" : "\n";
+        return text + (text.isEmpty() || text.endsWith("\n") ? "" : eol) + entry + eol;
+    }
+
+    /** Меняются только размеры обычного окна. Сохраняем комментарии и остальные настройки. */
+    public static synchronized boolean saveWindowSize(int width, int height) {
+        Path temp = null;
+        try {
+            Path file = path();
+            if (file == null) file = Paths.get(FILE_NAME).toAbsolutePath();
+            String old = Files.notExists(file) ? "" : StandardCharsets.UTF_8.newDecoder()
+                    .decode(java.nio.ByteBuffer.wrap(Files.readAllBytes(file))).toString();
+            String updated = dimension(dimension(old, "window.width", width), "window.height", height);
+            if (updated.equals(old)) return true;
+            temp = Files.createTempFile(file.getParent(), ".window-", ".tmp");
+            Files.write(temp, updated.getBytes(StandardCharsets.UTF_8));
+            Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            reload();
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        } finally {
+            if (temp != null) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException ignored) {
+                    // Не удалось удалить временный файл.
+                }
+            }
+        }
     }
 
     /**

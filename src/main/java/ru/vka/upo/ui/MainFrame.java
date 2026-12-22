@@ -6,6 +6,11 @@ import ru.vka.upo.model.Notebook;
 import ru.vka.upo.model.Student;
 import ru.vka.upo.model.VariantTable;
 import java.awt.Font;
+import java.awt.Dimension;
+import java.awt.Rectangle;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import ru.vka.upo.model.Settings;
 
 /**
  * Главное окно программы. Содержит область с последовательно сменяющими
@@ -37,6 +42,45 @@ public class MainFrame extends javax.swing.JFrame {
     // вид окна берётся из настроечного файла один раз при создании: сменить
     // его на лету всё равно нельзя (undecorated задаётся до отображения окна)
     private final boolean fullScreen = ru.vka.upo.model.Settings.fullScreen();
+
+    private Dimension normalSize;
+
+    private static int pixels(String key, int fallback) {
+        try {
+            int n = Integer.parseInt(Settings.get(key, ""));
+            return n > 0 ? n : fallback;
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private void rememberSize() {
+        if (getExtendedState() != NORMAL) return;
+        java.awt.geom.AffineTransform scale = getGraphicsConfiguration().getDefaultTransform();
+        normalSize = new Dimension((int) Math.round(getWidth() * scale.getScaleX()),
+                (int) Math.round(getHeight() * scale.getScaleY()));
+    }
+
+    private void restoreSize() {
+        java.awt.GraphicsConfiguration config = getGraphicsConfiguration();
+        Rectangle area = config.getBounds();
+        java.awt.Insets insets = getToolkit().getScreenInsets(config);
+        int w = area.width - insets.left - insets.right;
+        int h = area.height - insets.top - insets.bottom;
+        java.awt.geom.AffineTransform scale = config.getDefaultTransform();
+        int width = (int) Math.round(pixels("window.width", 1600) / scale.getScaleX());
+        int height = (int) Math.round(pixels("window.height", 1000) / scale.getScaleY());
+        setMinimumSize(new Dimension(Math.min(w, 1000), Math.min(h, 640)));
+        setSize(Math.min(w, Math.max(1000, width)), Math.min(h, Math.max(640, height)));
+        setLocation(area.x + insets.left + (w - getWidth()) / 2,
+                area.y + insets.top + (h - getHeight()) / 2);
+        rememberSize();
+        addComponentListener(new ComponentAdapter() {
+            @Override public void componentResized(ComponentEvent event) {
+                rememberSize();
+            }
+        });
+    }
 
     public MainFrame() {
         // без рамки и системных кнопок: setUndecorated() нужно вызвать до того,
@@ -96,10 +140,7 @@ public class MainFrame extends javax.swing.JFrame {
             // и изменяется в размерах; закрывается системным крестом с тем же
             // подтверждением, что и кнопкой «Выход» – настройка window.fullscreen
             // = false в Настройки.properties
-            setSize(Math.min(1280, screen.width - 60), Math.min(760, screen.height - 60));
-            setMinimumSize(new java.awt.Dimension(1000, 640));
-            setLocationRelativeTo(null);
-            setResizable(true);
+            restoreSize();
             addWindowListener(new java.awt.event.WindowAdapter() {
                 @Override
                 public void windowClosing(java.awt.event.WindowEvent e) {
@@ -135,6 +176,14 @@ public class MainFrame extends javax.swing.JFrame {
                 javax.swing.JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
         if (answer == 0 && journalKeeper.shutdown()) {
             // работа сохраняется в журнал обучающихся до закрытия окна
+            if (!fullScreen) {
+                rememberSize();
+                if (!Settings.saveWindowSize(normalSize.width, normalSize.height)) {
+                    javax.swing.JOptionPane.showMessageDialog(this,
+                            "Не удалось сохранить размер окна. Проверьте доступ к файлу настроек.",
+                            "Размер окна", javax.swing.JOptionPane.WARNING_MESSAGE);
+                }
+            }
             dispose();
             System.exit(0);
         }
