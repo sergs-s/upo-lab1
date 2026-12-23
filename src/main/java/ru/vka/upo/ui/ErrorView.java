@@ -22,6 +22,9 @@ import ru.vka.upo.core.ErrorProfile;
  * В момент привязки эти величины равны ERD и ERS из выбранной строки
  * таблицы: рисунок показывает, откуда берутся оба числа и как они менялись
  * бы при переносе момента привязки внутри выборки.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class ErrorView extends ZoomPanel {
 
@@ -38,16 +41,29 @@ public class ErrorView extends ZoomPanel {
     /** Пояснение вместо рисунка, если ход ошибок дальности не определён. */
     private String unavailable;
 
+    /**
+     * Настраивает область графика динамической и случайной ошибок.
+     */
     public ErrorView() {
         setBackground(BG);
         setPreferredSize(new Dimension(460, 300));
     }
 
+    /**
+     * Показывает профиль ошибок дальности.
+     *
+     * @param p профиль ошибок либо null при отсутствии профиля
+     */
     public void show(ErrorProfile p) {
         show(p, false);
     }
 
-    /** Показывает ход ошибок дальности или, при {@code speed}, скорости. */
+    /**
+     * Показывает ход ошибок дальности или, при {@code speed}, скорости.
+     *
+     * @param p профиль ошибок либо null при отсутствии профиля
+     * @param speed true для радиальной скорости, false для дальности
+     */
     public void show(ErrorProfile p, boolean speed) {
         this.profile = p;
         boolean reset = this.speed != speed || p == null;
@@ -57,10 +73,24 @@ public class ErrorView extends ZoomPanel {
         else repaint();
     }
 
+    /**
+     * Выбирает динамическую составляющую для дальности либо радиальной скорости.
+     *
+     * @param p профиль ошибок либо null при отсутствии профиля
+     * @param t момент времени от начала измерений, с
+     * @return динамическая ошибка выбранной величины в заданный момент
+     */
     private double dyn(ErrorProfile p, double t) {
         return speed ? p.speedDynamic(t) : p.dynamic(t);
     }
 
+    /**
+     * Определяет ширину коридора случайной ошибки для отображаемой величины.
+     *
+     * @param p профиль ошибок либо null при отсутствии профиля
+     * @param t момент времени от начала измерений, с
+     * @return СКО выбранной величины в заданный момент
+     */
     private double sig(ErrorProfile p, double t) {
         return speed ? p.speedRandom(t) : p.random(t);
     }
@@ -69,6 +99,8 @@ public class ErrorView extends ZoomPanel {
      * Вместо рисунка выводит пояснение: например, при измерении одной
      * радиальной скорости дальность не оценивается и её ошибки не определены.
      * Строки пояснения разделяются символом перевода строки.
+     *
+     * @param message текст сообщения пользователю
      */
     public void showUnavailable(String message) {
         this.profile = null;
@@ -76,6 +108,11 @@ public class ErrorView extends ZoomPanel {
         resetZoom();
     }
 
+    /**
+     * Рисует ход динамической ошибки и коридор случайной составляющей в границах компонента.
+     *
+     * @param g0 исходный графический контекст компонента
+     */
     @Override
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
@@ -221,7 +258,12 @@ public class ErrorView extends ZoomPanel {
         g.dispose();
     }
 
-    /** Единый формат подписей оси, выбранный по наибольшему делению. */
+    /**
+     * Единый формат подписей оси, выбранный по наибольшему делению.
+     *
+     * @param v числовое значение для преобразования
+     * @return компактная запись числа в протоколе математической проверки
+     */
     private static String fmt(double v) {
         double a = Math.abs(v);
         if (a >= 1e4 || (a > 0 && a < 1e-2)) {
@@ -236,10 +278,30 @@ public class ErrorView extends ZoomPanel {
         return String.format(Locale.ROOT, "%.2f", v);
     }
 
+    /**
+     * Проецирует момент наблюдения на горизонтальную шкалу.
+     *
+     * @param t момент времени от начала измерений, с
+     * @param t0 левый предел времени, с
+     * @param t1 правый предел времени, с
+     * @param left левая граница в пикселях
+     * @param right правая граница в пикселях
+     * @return горизонтальная координата на графике в пикселях
+     */
     private static double xOf(double t, double t0, double t1, int left, int right) {
         return left + (right - left) * (t - t0) / (t1 - t0);
     }
 
+    /**
+     * Переводит значение по вертикальной шкале с инверсией экранного направления.
+     *
+     * @param v числовое значение для преобразования
+     * @param lo нижняя граница диапазона
+     * @param hi верхняя граница диапазона
+     * @param top верхняя граница в пикселях
+     * @param bottom нижняя граница в пикселях
+     * @return вертикальная координата в пикселях с отсчётом вниз
+     */
     private static double yOf(double v, double lo, double hi, int top, int bottom) {
         return bottom - (bottom - top) * (v - lo) / (hi - lo);
     }
@@ -248,6 +310,12 @@ public class ErrorView extends ZoomPanel {
      * Рисует одно условное обозначение. Положение пера pen = {x, y}
      * подвигается вправо, а при нехватке места – на следующую строку:
      * иначе при узком окне подписи уходят за край рисунка.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param pen образец линии для легенды
+     * @param right правая граница в пикселях
+     * @param color цвет отрисовки
+     * @param text текст для отображения
      */
     static void legend(Graphics2D g, int[] pen, int right, Color color, String text) {
         int w = 10 + g.getFontMetrics().stringWidth(text);

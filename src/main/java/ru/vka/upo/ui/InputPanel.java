@@ -22,6 +22,8 @@ import ru.vka.upo.model.VariantTable;
  * параметры режима обработки. Данные проверяются при каждом изменении,
  * замечания выводятся в нижнем окне; пока есть замечания, препятствующие
  * расчёту, кнопка расчёта недоступна.
+ *
+ * @author ssv
  */
 public class InputPanel extends javax.swing.JPanel {
 
@@ -35,12 +37,22 @@ public class InputPanel extends javax.swing.JPanel {
      */
     private VariantTable.Variant appliedVariant;
 
+    /**
+     * Создаёт редактор исходных данных и подключает проверку полей.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     public InputPanel(MainFrame owner) {
         this.owner = owner;
         initComponents();
         customize();
     }
 
+    /**
+     * Собирает содержимое формы и доступные команды перехода в одну страницу.
+     *
+     * @return контейнер страницы «Исходные данные» с отдельной навигационной панелью
+     */
     javax.swing.JPanel screen() {
         return ScreenLayout.page(this, btnBack, btnCompute);
     }
@@ -85,6 +97,8 @@ public class InputPanel extends javax.swing.JPanel {
      * параметры меняются диалогом {@link ModeParamsDialog} с экрана
      * результатов: без этого поля здесь остались бы устаревшими, хотя
      * расчёт уже ведётся по новым значениям.
+     *
+     * @param d условия измерений и параметры обработки
      */
     public void applyModeParams(InputData d) {
         updating = true;
@@ -103,6 +117,9 @@ public class InputPanel extends javax.swing.JPanel {
      * Подставляет в поля исходные данные, восстановленные из журнала
      * обучающихся, и запоминает вариант как уже подставленный: при показе
      * экрана данные варианта поверх восстановленных не пишутся.
+     *
+     * @param d условия измерений и параметры обработки
+     * @param v вариант задания
      */
     public void restore(InputData d, VariantTable.Variant v) {
         updating = true;
@@ -116,7 +133,11 @@ public class InputPanel extends javax.swing.JPanel {
         revalidateData();
     }
 
-    /** Подставляет в поля данные варианта, сохраняя параметры режима обработки. */
+    /**
+     * Подставляет в поля данные варианта, сохраняя параметры режима обработки.
+     *
+     * @param v вариант задания
+     */
     private void applyVariant(VariantTable.Variant v) {
         InputData d = v.toInputData();
         StringBuilder ignore = new StringBuilder();
@@ -132,6 +153,9 @@ public class InputPanel extends javax.swing.JPanel {
     }
 
     // ------------------------------------------------------------- настройка
+    /**
+     * Настраивает компоненты и поведение формы после инициализации редактором NetBeans.
+     */
     private void customize() {
         pnlModel.setBorder(BorderFactory.createTitledBorder(
                 "Траектория и условия измерений"));
@@ -164,18 +188,36 @@ public class InputPanel extends javax.swing.JPanel {
         revalidateData();
     }
 
+    /**
+     * Подключает проверку ввода при редактировании полей и изменении режима.
+     */
     private void installListeners() {
         DocumentListener dl = new DocumentListener() {
+            /**
+             * Обновляет зависимые поля после вставки символов.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void insertUpdate(DocumentEvent e) {
                 revalidateData();
             }
 
+            /**
+             * Обновляет зависимые поля после удаления символов.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void removeUpdate(DocumentEvent e) {
                 revalidateData();
             }
 
+            /**
+             * Обрабатывает изменение атрибутов документа тем же путём, что и ввод текста.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void changedUpdate(DocumentEvent e) {
                 revalidateData();
@@ -190,6 +232,11 @@ public class InputPanel extends javax.swing.JPanel {
 
         // единый десятичный разделитель: введённая запятая приводится к точке
         java.awt.event.FocusAdapter dot = new java.awt.event.FocusAdapter() {
+            /**
+             * Завершает проверку значения при уходе из поля.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
                 javax.swing.text.JTextComponent c =
@@ -216,6 +263,11 @@ public class InputPanel extends javax.swing.JPanel {
         }
 
         ChangeListener cl = new ChangeListener() {
+            /**
+             * Повторяет проверку исходных данных после изменения числового параметра.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void stateChanged(ChangeEvent e) {
                 revalidateData();
@@ -226,6 +278,11 @@ public class InputPanel extends javax.swing.JPanel {
         spnAnchor.addChangeListener(cl);
 
         java.awt.event.ActionListener al = new java.awt.event.ActionListener() {
+            /**
+             * Проверяет допустимость параметров после переключения режима.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 revalidateData();
@@ -233,6 +290,11 @@ public class InputPanel extends javax.swing.JPanel {
         };
         cmbMeasurer.addActionListener(al);
         cmbMeasured.addActionListener(new java.awt.event.ActionListener() {
+            /**
+             * Согласует поля СКО с составом измерений и повторяет проверку.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 // при переключении на измерение скорости пустое или нулевое
@@ -256,7 +318,11 @@ public class InputPanel extends javax.swing.JPanel {
     }
 
     // ------------------------------------------------------- обмен с моделью
-    /** Показывает данные в полях формы. */
+    /**
+     * Показывает данные в полях формы.
+     *
+     * @param d условия измерений и параметры обработки
+     */
     private void show(InputData d) {
         updating = true;
         try {
@@ -279,6 +345,9 @@ public class InputPanel extends javax.swing.JPanel {
     /**
      * Собирает данные из полей формы. Нечисловые значения превращаются
      * в NaN, а причина попадает в список замечаний.
+     *
+     * @param parseErrors буфер сообщений о неверном вводе
+     * @return параметры, собранные из полей ввода
      */
     private InputData collect(StringBuilder parseErrors) {
         InputData d = new InputData();
@@ -301,6 +370,15 @@ public class InputPanel extends javax.swing.JPanel {
         return d;
     }
 
+    /**
+     * Допускает точку и запятую. Неконечные числа отклоняет, отсутствие необязательного значения не
+     * считает ошибкой.
+     *
+     * @param s исходная строка
+     * @param what подпись поля для сообщения об ошибке
+     * @param errors накопитель ошибок преобразования
+     * @return конечное значение или NaN при пустом либо неверном вводе
+     */
     private double parse(String s, String what, StringBuilder errors) {
         String t = s == null ? "" : s.trim().replace(',', '.');
         if (t.isEmpty()) {
@@ -322,7 +400,12 @@ public class InputPanel extends javax.swing.JPanel {
         }
     }
 
-    /** Поля, отключённые при текущем сочетании признаков, обязательными не считаются. */
+    /**
+     * Поля, отключённые при текущем сочетании признаков, обязательными не считаются.
+     *
+     * @param what подпись поля исходных данных
+     * @return true для обязательного поля текущего режима
+     */
     private boolean isRequired(String what) {
         // высота орбиты и расстояние до трассы нужны при любом измерителе:
         // у бортового измерителя он и объект лишь меняются местами
@@ -336,6 +419,12 @@ public class InputPanel extends javax.swing.JPanel {
         return true;
     }
 
+    /**
+     * Форматирует число для таблицы или пояснения без изменения исходного значения.
+     *
+     * @param v числовое значение для преобразования
+     * @return число без лишних нулей или пустая строка для NaN
+     */
     private static String num(double v) {
         if (Double.isNaN(v)) {
             return "";
@@ -386,11 +475,26 @@ public class InputPanel extends javax.swing.JPanel {
                               : "Исходные данные допустимы.");
     }
 
+    /**
+     * Округляет с помощью Math.rint после переноса десятичного разделителя.
+     *
+     * @param v числовое значение для преобразования
+     * @param digits число знаков после десятичного разделителя
+     * @return число, округлённое до указанного количества дробных знаков
+     */
     private static double round(double v, int digits) {
         double k = Math.pow(10, digits);
         return Math.rint(v * k) / k;
     }
 
+    /**
+     * Согласует доступность редактора, его подписи и единицы измерения.
+     *
+     * @param field редактор значения
+     * @param label подпись редактора
+     * @param unit метка единицы измерения
+     * @param on true для разрешения ввода
+     */
     private static void setFieldEnabled(javax.swing.JComponent field,
             javax.swing.JLabel label, javax.swing.JLabel unit, boolean on) {
         field.setEnabled(on);
@@ -401,9 +505,14 @@ public class InputPanel extends javax.swing.JPanel {
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * Создаёт компоненты формы «Исходные данные», задаёт компоновку и подключает события.
+     * Анонимные слушатели передают событие соответствующим обработчикам формы.
+     * {@link #btnApplyVariantActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnBackActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnComputeActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnTeacherBackActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnAnchorMiddleActionPerformed(java.awt.event.ActionEvent)}.
+     * Код внутри защищённого блока заново формируется редактором NetBeans.
      */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -707,6 +816,11 @@ public class InputPanel extends javax.swing.JPanel {
         );
     }// </editor-fold>//GEN-END:initComponents
 
+    /**
+     * Заново заполняет поля параметрами выбранного варианта.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnApplyVariantActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnApplyVariantActionPerformed
         Object sel = cmbVariant.getSelectedItem();
         if (sel instanceof VariantTable.Variant) {
@@ -717,17 +831,32 @@ public class InputPanel extends javax.swing.JPanel {
         }
     }//GEN-LAST:event_btnApplyVariantActionPerformed
 
+    /**
+     * Устанавливает привязку к середине текущей выборки.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnAnchorMiddleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAnchorMiddleActionPerformed
         int n = (Integer) spnSample.getValue();
         spnAnchor.setValue((n + 1) / 2);
         revalidateData();
     }//GEN-LAST:event_btnAnchorMiddleActionPerformed
 
+    /**
+     * Очищает строку состояния и возвращает пользователя к порядку выполнения работы.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBackActionPerformed
         owner.setStatus("");
         owner.showCard(MainFrame.CARD_WELCOME);
     }//GEN-LAST:event_btnBackActionPerformed
 
+    /**
+     * Проверяет исходные данные и запускает расчёт для выбранного режима.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnComputeActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnComputeActionPerformed
         StringBuilder errors = new StringBuilder();
         InputData d = collect(errors);
@@ -744,6 +873,8 @@ public class InputPanel extends javax.swing.JPanel {
      * из ручного ввода данных. Кнопка видна только преподавателю – см.
      * {@link #onShown()}; введённые здесь данные при этом не пропадают: они
      * остаются в полях экрана до следующего изменения.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
      */
     private void btnTeacherBackActionPerformed(java.awt.event.ActionEvent evt) {
         StringBuilder errors = new StringBuilder();

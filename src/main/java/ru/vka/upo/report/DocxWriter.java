@@ -21,6 +21,8 @@ import javax.imageio.ImageIO;
  * по лабораторной работе: заголовки, абзацы, таблицы и рисунки. Так
  * программа остаётся без единой внешней зависимости и собирается
  * на любой машине, в том числе без доступа в сеть.
+ *
+ * @author ssv
  */
 public class DocxWriter {
 
@@ -31,7 +33,13 @@ public class DocxWriter {
     private int columnWidth = 2000;
     private final List<byte[]> images = new ArrayList<>();
 
-    /** Заголовок; уровень 1 – название отчёта, 2 – раздел. */
+    /**
+     * Заголовок; уровень 1 – название отчёта, 2 – раздел.
+     *
+     * @param text текст для отображения
+     * @param level уровень заголовка документа
+     * @return этот же объект для добавления следующей части документа
+     */
     public DocxWriter heading(String text, int level) {
         int size = level <= 1 ? 32 : 26;   // половины пункта
         body.append("<w:p><w:pPr><w:spacing w:before=\"240\" w:after=\"120\" ")
@@ -48,6 +56,9 @@ public class DocxWriter {
      * Абзац. Многострочный текст разбивается на отдельные абзацы и
      * выравнивается по левому краю: так строки шапки не растягиваются
      * во всю ширину страницы.
+     *
+     * @param text текст для отображения
+     * @return этот же объект для добавления следующей части документа
      */
     public DocxWriter paragraph(String text) {
         String[] lines = text == null ? new String[] {""} : text.split("\n", -1);
@@ -64,7 +75,13 @@ public class DocxWriter {
     /** Ширина области набора в двадцатых долях пункта. */
     private static final int TEXT_WIDTH = 9355;
 
-    /** Таблица с шапкой; колонки одинаковой ширины во всю строку набора. */
+    /**
+     * Таблица с шапкой; колонки одинаковой ширины во всю строку набора.
+     *
+     * @param headers названия столбцов
+     * @param rows строки таблицы в порядке вывода
+     * @return этот же объект для добавления следующей части документа
+     */
     public DocxWriter table(String[] headers, List<String[]> rows) {
         int columns = Math.max(headers.length, 1);
         int width = TEXT_WIDTH / columns;
@@ -91,6 +108,12 @@ public class DocxWriter {
         return this;
     }
 
+    /**
+     * Добавляет в таблицу документа строку с оформлением заголовка или данных.
+     *
+     * @param cells содержимое ячеек по столбцам
+     * @param header true для оформления строки заголовков
+     */
     private void row(String[] cells, boolean header) {
         body.append("<w:tr>");
         for (String c : cells) {
@@ -107,7 +130,14 @@ public class DocxWriter {
         body.append("</w:tr>");
     }
 
-    /** Рисунок; ширина задаётся в точках, высота считается по пропорции. */
+    /**
+     * Рисунок; ширина задаётся в точках, высота считается по пропорции.
+     *
+     * @param img растровое изображение
+     * @param widthPx требуемая ширина рисунка в пикселях
+     * @return этот же объект для добавления следующей части документа
+     * @throws IOException если не удалось сформировать или записать часть документа
+     */
     public DocxWriter image(BufferedImage img, int widthPx) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(img, "png", out);
@@ -136,7 +166,12 @@ public class DocxWriter {
         return this;
     }
 
-    /** Записывает документ. */
+    /**
+     * Записывает документ.
+     *
+     * @param file путь к файлу
+     * @throws IOException если не удалось сформировать или записать часть документа
+     */
     public void save(Path file) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(file))) {
             put(zip, "[Content_Types].xml", contentTypes());
@@ -157,6 +192,14 @@ public class DocxWriter {
         }
     }
 
+    /**
+     * Записывает текст отдельной частью ZIP-контейнера документа.
+     *
+     * @param zip открытый поток архива DOCX
+     * @param name имя элемента
+     * @param content текст части документа в кодировке UTF-8
+     * @throws IOException если не удалось сформировать или записать часть документа
+     */
     private static void put(ZipOutputStream zip, String name, String content)
             throws IOException {
         zip.putNextEntry(new ZipEntry(name));
@@ -165,6 +208,11 @@ public class DocxWriter {
         zip.closeEntry();
     }
 
+    /**
+     * Перечисляет типы содержимого для распаковки документа редактором.
+     *
+     * @return описание типов частей пакета DOCX в XML
+     */
     private String contentTypes() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                 + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
@@ -179,6 +227,11 @@ public class DocxWriter {
                 + "</Types>";
     }
 
+    /**
+     * Связывает вставленные в текст изображения с файлами внутри пакета.
+     *
+     * @return связи документа с вложенными ресурсами
+     */
     private String documentRels() {
         StringBuilder sb = new StringBuilder(
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
@@ -199,6 +252,8 @@ public class DocxWriter {
      * Стили документа: шрифт Times New Roman, 12 пт, одинарный межстрочный
      * интервал по умолчанию для всего текста (заголовки задают собственный
      * увеличенный размер поверх этого).
+     *
+     * @return XML с определениями стилей документа
      */
     private String styles() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
@@ -219,6 +274,11 @@ public class DocxWriter {
                 + "</w:styles>";
     }
 
+    /**
+     * Оборачивает накопленные абзацы и таблицы в основной элемент документа.
+     *
+     * @return разметка основного документа WordprocessingML
+     */
     private String document() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                 + "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/"
@@ -232,6 +292,12 @@ public class DocxWriter {
                 + "</w:body></w:document>";
     }
 
+    /**
+     * Текст с экранированными служебными символами XML.
+     *
+     * @param s исходная строка
+     * @return текст с экранированными служебными символами XML
+     */
     private static String esc(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\"", "&quot;");

@@ -4,9 +4,19 @@ import java.util.List;
 import ru.vka.upo.model.InputData;
 import ru.vka.upo.model.VariantTable;
 
-/** Пробный расчёт в новом (правильном) режиме – для отработки программы. */
+/**
+ * Пробный расчёт в новом (правильном) режиме – для отработки программы.
+ * Запускается через main без графической оболочки, данные выводятся в консоль.
+ *
+ * @author ssv
+ */
 public final class Demo {
 
+    /**
+     * Выводит демонстрационный расчёт по первому варианту с заданными параметрами выборки.
+     *
+     * @param args аргументы командной строки не используются
+     */
     public static void main(String[] args) {
         InputData d = VariantTable.variants().get(0).toInputData();
         d.setStep(0.1);

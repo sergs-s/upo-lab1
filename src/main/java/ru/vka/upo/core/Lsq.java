@@ -11,6 +11,8 @@ package ru.vka.upo.core;
  * Дополнительно относительное время нормируется на половину интервала
  * усреднения, так что аргумент полинома лежит в пределах от минус единицы
  * до единицы. Это ещё на несколько порядков улучшает обусловленность.
+ *
+ * @author ssv
  */
 public class Lsq {
 
@@ -21,6 +23,13 @@ public class Lsq {
     private double[][] r;         // верхнетреугольная матрица разложения
     private double[][] qt;        // Q в транспонированном виде
 
+    /**
+     * Выделяет рабочую матрицу и векторы масштабирования для решения задачи МНК.
+     *
+     * @param rows строки таблицы в порядке вывода
+     * @param cols число столбцов матрицы
+     * @param timeScale масштаб нормировки времени, с
+     */
     private Lsq(int rows, int cols, double timeScale) {
         this.rows = rows;
         this.cols = cols;
@@ -36,6 +45,7 @@ public class Lsq {
      * @param weight   вес измерения (единица, делённая на СКО)
      * @param degree   степень аппроксимирующего полинома
      * @param timeScale масштаб нормировки времени, с
+     * @return подготовленный решатель по заданным временам, типам измерений и весам
      */
     public static Lsq forPolynomial(double[] s, boolean[] velocity, double[] weight,
             int degree, double timeScale) {
@@ -116,6 +126,12 @@ public class Lsq {
         this.qt = q;
     }
 
+    /**
+     * Инициализирует диагональ единицами, оставляя остальные элементы нулевыми.
+     *
+     * @param n порядок матрицы
+     * @return единичная квадратная матрица заданного порядка
+     */
     private static double[][] identity(int n) {
         double[][] e = new double[n][n];
         for (int i = 0; i < n; i++) {
@@ -127,6 +143,10 @@ public class Lsq {
     /**
      * Оценки коэффициентов полинома по вектору измерений.
      * Возвращаются коэффициенты при нормированном времени.
+     *
+     * @param measurements вектор наблюдений в порядке строк матрицы
+     * @param weight веса измерений, обратные их СКО
+     * @return коэффициенты полинома от свободного члена к старшим степеням
      */
     public double[] solve(double[] measurements, double[] weight) {
         double[] b = new double[rows];
@@ -144,6 +164,12 @@ public class Lsq {
         return backSubstitute(qtb);
     }
 
+    /**
+     * Находит неизвестные от последней строки треугольной системы к первой.
+     *
+     * @param y правая часть треугольной системы
+     * @return решение верхнетреугольной системы обратным ходом
+     */
     private double[] backSubstitute(double[] y) {
         double[] c = new double[cols];
         for (int i = cols - 1; i >= 0; i--) {
@@ -159,6 +185,8 @@ public class Lsq {
     /**
      * Корреляционная матрица ошибок оценивания коэффициентов
      * при нормированном времени: K = (AᵀA)⁻¹ = R⁻¹·R⁻ᵀ.
+     *
+     * @return матрица ковариаций оценок коэффициентов
      */
     public double[][] covariance() {
         double[][] inv = new double[cols][cols]; // R в минус первой степени
@@ -185,11 +213,20 @@ public class Lsq {
         return k;
     }
 
-    /** Масштаб нормировки времени, с. */
+    /**
+     * Масштаб нормировки времени, с.
+     *
+     * @return масштаб нормировки времени в секундах
+     */
     public double timeScale() {
         return scale[0];
     }
 
+    /**
+     * Степень полинома по числу коэффициентов.
+     *
+     * @return степень полинома по числу коэффициентов
+     */
     public int degree() {
         return cols - 1;
     }

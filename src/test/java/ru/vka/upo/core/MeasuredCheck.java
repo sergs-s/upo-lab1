@@ -47,14 +47,25 @@ import ru.vka.upo.model.Notebook;
  * </pre>
  * С ключом -Dwrite=true эталон не сверяется, а записывается заново в тот же
  * файл (так он и был снят на прежней версии программы).
+ *
+ * @author ssv
  */
 public final class MeasuredCheck {
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private MeasuredCheck() {
     }
 
     private static final Processor.Mode MODE = mode(System.getProperty("mode", "anchor"));
 
+    /**
+     * Выбирает режим сверки по ключу командной настройки.
+     *
+     * @param v текстовый ключ режима обработки
+     * @return режим по ключу legacy или averaged, в остальных случаях ANCHOR
+     */
     private static Processor.Mode mode(String v) {
         if ("legacy".equalsIgnoreCase(v)) {
             return Processor.Mode.LEGACY;
@@ -65,7 +76,13 @@ public final class MeasuredCheck {
         return Processor.Mode.ANCHOR;
     }
 
-    /** Исходные данные: значения по умолчанию с заданными признаками. */
+    /**
+     * Исходные данные: значения по умолчанию с заданными признаками.
+     *
+     * @param measurer тип измерителя
+     * @param measured состав измеряемых величин
+     * @return Исходные данные: значения по умолчанию с заданными признаками
+     */
     private static InputData base(InputData.Measurer measurer, InputData.Measured measured) {
         InputData d = new InputData();
         d.setMeasurer(measurer);
@@ -73,6 +90,12 @@ public final class MeasuredCheck {
         return d;
     }
 
+    /**
+     * Сопоставляет результаты при разных составах измерений с эталонными данными.
+     *
+     * @param args необязательный путь к эталонной таблице
+     * @throws IOException при ошибке чтения или записи файла для MeasuredCheck
+     */
     public static void main(String[] args) throws IOException {
         Path file = Paths.get(args.length > 0 ? args[0]
                 : "src/test/resources/ru/vka/upo/core/Эталон_только_дальность.txt");
@@ -193,7 +216,15 @@ public final class MeasuredCheck {
         }
     }
 
-    /** Проверка одной строки таблицы на NaN и бесконечности. */
+    /**
+     * Проверка одной строки таблицы на NaN и бесконечности.
+     *
+     * @param failures список обнаруженных расхождений, пополняемый проверкой
+     * @param at положение опорной точки в долях видимой области
+     * @param measured состав измеряемых величин
+     * @param degree степень полинома m
+     * @param r строка рассчитанных ошибок
+     */
     private static void check(List<String> failures, String at,
             InputData.Measured measured, int degree, ErrorRow r) {
         if (!finite(r.getTime())) {
@@ -245,6 +276,9 @@ public final class MeasuredCheck {
      * должна совпасть в любом режиме; динамическая сверяется в режиме
      * «как в прежней программе» при m = 0 и 1 – при больших степенях там
      * «полка» одинарной точности, совпадающая лишь по порядку величины.
+     *
+     * @param failures список обнаруженных расхождений, пополняемый проверкой
+     * @param notes накопитель пояснений к сверке
      */
     private static void legacyVelocity(List<String> failures, List<String> notes) {
         double[] evs = {0.01429, 0.01429, 0.02144, 0.02144};
@@ -277,10 +311,22 @@ public final class MeasuredCheck {
         }
     }
 
+    /**
+     * Исключает бесконечности и неопределённые результаты расчёта.
+     *
+     * @param v числовое значение для преобразования
+     * @return true для конечного числа, исключая NaN и обе бесконечности
+     */
     private static boolean finite(double v) {
         return !Double.isNaN(v) && !Double.isInfinite(v);
     }
 
+    /**
+     * Форматирует число для таблицы или пояснения без изменения исходного значения.
+     *
+     * @param v числовое значение для преобразования
+     * @return текстовое представление числа для вывода
+     */
     private static String num(double v) {
         return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
     }

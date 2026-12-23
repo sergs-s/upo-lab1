@@ -14,10 +14,18 @@ import java.util.Map;
  * чтобы сохранить исследовательскую часть работы: программа считает и
  * рисует, но что считать, что выписать и что из этого следует – решает
  * обучающийся.
+ *
+ * @author ssv
  */
 public class Notebook {
 
-    /** Пункт задания: какой параметр режима обработки в нём меняется. */
+    /**
+     * Пункт задания: какой параметр режима обработки в нём меняется.
+     * Каждый пункт фиксирует остальные настройки и задаёт набор начальных значений исследуемого
+     * параметра.
+     *
+     * @author ssv
+     */
     public enum Item {
 
         A("а", "m", "степень аппроксимирующего полинома",
@@ -41,6 +49,18 @@ public class Notebook {
         private final double step;
         private final int anchor;
 
+        /**
+         * Задаёт изменяемый параметр пункта, исходные строки и фиксированные условия исследования.
+         *
+         * @param letter буква пункта задания
+         * @param parameter исследуемый параметр пункта
+         * @param parameterTitle заголовок столбца параметра
+         * @param defaults начальные значения параметра для строк
+         * @param degree степень полинома m
+         * @param sampleSize число измерений N в выборке
+         * @param step шаг измерений Δt, с
+         * @param anchor номер отсчёта привязки M0 от 1 до N
+         */
         Item(String letter, String parameter, String parameterTitle, double[] defaults,
                 int degree, int sampleSize, double step, int anchor) {
             this.letter = letter;
@@ -53,25 +73,47 @@ public class Notebook {
             this.anchor = anchor;
         }
 
+        /**
+         * Возвращает буквенное обозначение пункта.
+         *
+         * @return буквенное обозначение пункта
+         */
         public String getLetter() {
             return letter;
         }
 
-        /** Обозначение изменяемого параметра. */
+        /**
+         * Обозначение изменяемого параметра.
+         *
+         * @return обозначение изменяемого параметра
+         */
         public String getParameter() {
             return parameter;
         }
 
+        /**
+         * Возвращает заголовок столбца изменяемого параметра.
+         *
+         * @return заголовок столбца изменяемого параметра
+         */
         public String getParameterTitle() {
             return parameterTitle;
         }
 
-        /** Значения параметра, предусмотренные заданием. */
+        /**
+         * Значения параметра, предусмотренные заданием.
+         *
+         * @return Значения параметра, предусмотренные заданием
+         */
         public double[] getDefaults() {
             return defaults.clone();
         }
 
-        /** По оси значений параметра удобнее логарифмический масштаб. */
+        /**
+         * По оси значений параметра удобнее логарифмический масштаб.
+         *
+         * @return true при предпочтительной логарифмической шкале параметра
+         */
         public boolean isLogParameter() {
             return this == B;
         }
@@ -85,6 +127,9 @@ public class Notebook {
          * Её обучающийся определяет сам и указывает в рабочей тетради.
          *
          * @param chosenDegree степень, принятая по итогам пункта а
+         * @param base исходный набор условий до изменения режима
+         * @param value значение изменяемого параметра пункта
+         * @return копия условий с режимом для исследуемого значения
          */
         public InputData apply(InputData base, double value, int chosenDegree) {
             return apply(base, value, chosenDegree, Settings.anchorMiddleInItemC());
@@ -98,6 +143,10 @@ public class Notebook {
          * значение по умолчанию берётся из настройки item.c.anchor.
          *
          * @param middleInC привязка в пункте в) к середине выборки
+         * @param base исходный набор условий до изменения режима
+         * @param value значение изменяемого параметра пункта
+         * @param chosenDegree степень, выбранная по результатам исследования
+         * @return копия условий с режимом для исследуемого значения
          */
         public InputData apply(InputData base, double value, int chosenDegree,
                 boolean middleInC) {
@@ -142,6 +191,8 @@ public class Notebook {
          * обучающийся, и пункт он выбирает сам.
          *
          * @param chosenDegree степень, принятая по итогам пункта а
+         * @param d условия измерений и параметры обработки
+         * @return true при совпадении фиксированных параметров пункта
          */
         public boolean matches(InputData d, int chosenDegree) {
             if (this != A && d.getDegree() != chosenDegree) {
@@ -167,6 +218,9 @@ public class Notebook {
          * Значение изменяемого в этом пункте параметра при заданном режиме
          * обработки: именно оно служит в тетради подписью строки и точкой
          * по оси абсцисс на графике.
+         *
+         * @param d условия измерений и параметры обработки
+         * @return значение параметра, изменяемого в данном пункте
          */
         public double parameterValue(InputData d) {
             switch (this) {
@@ -177,7 +231,12 @@ public class Notebook {
             }
         }
 
-        /** Описание закреплённых параметров режима – для шапки таблицы. */
+        /**
+         * Описание закреплённых параметров режима – для шапки таблицы.
+         *
+         * @param chosenDegree степень, выбранная по результатам исследования
+         * @return Описание закреплённых параметров режима – для шапки таблицы
+         */
         public String fixedDescription(int chosenDegree) {
             StringBuilder sb = new StringBuilder("постоянны: ");
             if (this != A) {
@@ -201,10 +260,21 @@ public class Notebook {
             return sb.toString();
         }
 
+        /**
+         * Убирает нулевую дробную часть из подписи параметра.
+         *
+         * @param v числовое значение для преобразования
+         * @return запись числа без дробной части для целых значений
+         */
         private static String trim(double v) {
             return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
         }
 
+        /**
+         * Формирует подпись для отображения без изменения данных объекта.
+         *
+         * @return буква пункта и заголовок его параметра
+         */
         @Override
         public String toString() {
             return "пункт " + letter + ": " + parameterTitle;
@@ -221,6 +291,9 @@ public class Notebook {
      * скорости (дальность в этом случае не наблюдаема), при измерении обоих
      * параметров – и те и другие. Ошибки с разными единицами на одном
      * графике не совмещаются.
+     * При заполнении одной строки каждой доступной величине соответствует тройка ошибок.
+     *
+     * @author ssv
      */
     public enum Quantity {
 
@@ -233,6 +306,15 @@ public class Notebook {
         private final String randomName;
         private final String totalName;
 
+        /**
+         * Объединяет название величины, единицу измерения и обозначения трёх составляющих ошибки.
+         *
+         * @param genitive наименование величины в родительном падеже
+         * @param unit обозначение единицы измерения
+         * @param dynamicName обозначение динамической ошибки
+         * @param randomName обозначение случайной ошибки
+         * @param totalName обозначение полной ошибки
+         */
         Quantity(String genitive, String unit, String dynamicName,
                 String randomName, String totalName) {
             this.genitive = genitive;
@@ -242,32 +324,56 @@ public class Notebook {
             this.totalName = totalName;
         }
 
-        /** Название величины в родительном падеже: «ошибки … дальности». */
+        /**
+         * Название величины в родительном падеже: «ошибки … дальности».
+         *
+         * @return Название величины в родительном падеже: «ошибки … дальности»
+         */
         public String getGenitive() {
             return genitive;
         }
 
-        /** Единица измерения ошибок: «м» или «м/с». */
+        /**
+         * Единица измерения ошибок: «м» или «м/с».
+         *
+         * @return Единица измерения ошибок: «м» или «м/с»
+         */
         public String getUnit() {
             return unit;
         }
 
-        /** Обозначение динамической составляющей: ERD или EVD. */
+        /**
+         * Обозначение динамической составляющей: ERD или EVD.
+         *
+         * @return Обозначение динамической составляющей: ERD или EVD
+         */
         public String getDynamicName() {
             return dynamicName;
         }
 
-        /** Обозначение случайной составляющей: ERS или EVS. */
+        /**
+         * Обозначение случайной составляющей: ERS или EVS.
+         *
+         * @return Обозначение случайной составляющей: ERS или EVS
+         */
         public String getRandomName() {
             return randomName;
         }
 
-        /** Обозначение полной ошибки: ER или EV. */
+        /**
+         * Обозначение полной ошибки: ER или EV.
+         *
+         * @return Обозначение полной ошибки: ER или EV
+         */
         public String getTotalName() {
             return totalName;
         }
 
-        /** Подпись оси ошибок на графике: «ошибка, м» или «ошибка, м/с». */
+        /**
+         * Подпись оси ошибок на графике: «ошибка, м» или «ошибка, м/с».
+         *
+         * @return Подпись оси ошибок на графике: «ошибка, м» или «ошибка, м/с»
+         */
         public String axisTitle() {
             return "ошибка, " + unit;
         }
@@ -280,12 +386,21 @@ public class Notebook {
          * первой степени, поэтому при m = 0 она не определена. При измерении
          * одной скорости m – степень полинома самой скорости (как в прежней
          * программе), и при m = 0 оценка скорости – среднее измерений.
+         *
+         * @param degree степень полинома m
+         * @param measured состав измеряемых величин
+         * @return true, если для режима определены ошибки этой величины
          */
         public boolean isDefined(int degree, InputData.Measured measured) {
             return this == RANGE || degree >= 1 || measured == InputData.Measured.VELOCITY;
         }
 
-        /** Величины, ошибки которых выписываются при заданных измеряемых параметрах. */
+        /**
+         * Величины, ошибки которых выписываются при заданных измеряемых параметрах.
+         *
+         * @param measured состав измеряемых величин
+         * @return список величин для заданного состава измерений
+         */
         public static List<Quantity> of(InputData.Measured measured) {
             List<Quantity> out = new ArrayList<>();
             if (measured == null || measured.hasRange()) {
@@ -302,13 +417,22 @@ public class Notebook {
          * полинома для пунктов б, в и г: при измерении дальности (одной или
          * вместе со скоростью) – по ER, как в практикуме; при измерении одной
          * скорости – по EV.
+         *
+         * @param measured состав измеряемых величин
+         * @return величина для сравнения степеней полинома
          */
         public static Quantity forDegreeChoice(InputData.Measured measured) {
             return measured == InputData.Measured.VELOCITY ? SPEED : RANGE;
         }
     }
 
-    /** Одна строка тетради: значение параметра и выписанные обучающимся числа. */
+    /**
+     * Одна строка тетради: значение параметра и выписанные обучающимся числа.
+     * Пустое числовое поле представлено значением null. Сведения о режиме могут отсутствовать у ранее
+     * сохранённых строк.
+     *
+     * @author ssv
+     */
     public static class Line {
 
         private double parameter;
@@ -333,82 +457,179 @@ public class Notebook {
         private Double step;
         private Integer anchor;
 
+        /**
+         * Создаёт строку без введённых ошибок для одного значения параметра.
+         *
+         * @param parameter исследуемый параметр пункта
+         */
         public Line(double parameter) {
             this.parameter = parameter;
         }
 
+        /**
+         * Возвращает значение изменяемого параметра строки.
+         *
+         * @return исследуемое значение в строке
+         */
         public double getParameter() {
             return parameter;
         }
 
+        /**
+         * Задаёт значение изменяемого параметра строки.
+         *
+         * @param parameter исследуемый параметр пункта
+         */
         public void setParameter(double parameter) {
             this.parameter = parameter;
         }
 
+        /**
+         * Возвращает модуль динамической ошибки дальности в метрах.
+         *
+         * @return динамическая ошибка дальности в метрах или null до заполнения
+         */
         public Double getRangeDynamic() {
             return rangeDynamic;
         }
 
+        /**
+         * Задаёт модуль динамической ошибки дальности в метрах.
+         *
+         * @param v модуль динамической ошибки дальности в метрах или null для очистки поля
+         */
         public void setRangeDynamic(Double v) {
             this.rangeDynamic = v;
         }
 
+        /**
+         * Возвращает случайную составляющую ошибки дальности в метрах.
+         *
+         * @return случайная ошибка дальности в метрах или null до заполнения
+         */
         public Double getRangeRandom() {
             return rangeRandom;
         }
 
+        /**
+         * Задаёт случайную составляющую ошибки дальности в метрах.
+         *
+         * @param v случайную составляющую ошибки дальности в метрах или null для очистки поля
+         */
         public void setRangeRandom(Double v) {
             this.rangeRandom = v;
         }
 
+        /**
+         * Возвращает полную среднеквадратическую ошибку дальности в метрах.
+         *
+         * @return полная ошибка дальности в метрах или null до заполнения
+         */
         public Double getRangeTotal() {
             return rangeTotal;
         }
 
+        /**
+         * Задаёт полную среднеквадратическую ошибку дальности в метрах.
+         *
+         * @param v полную среднеквадратическую ошибку дальности в метрах или null для очистки поля
+         */
         public void setRangeTotal(Double v) {
             this.rangeTotal = v;
         }
 
+        /**
+         * Возвращает модуль динамической ошибки скорости в м/с.
+         *
+         * @return динамическая ошибка скорости в м/с или null при отсутствии данных
+         */
         public Double getSpeedDynamic() {
             return speedDynamic;
         }
 
+        /**
+         * Задаёт модуль динамической ошибки скорости в м/с.
+         *
+         * @param v модуль динамической ошибки скорости в м/с или null для очистки поля
+         */
         public void setSpeedDynamic(Double v) {
             this.speedDynamic = v;
         }
 
+        /**
+         * Возвращает случайную составляющую ошибки скорости в м/с.
+         *
+         * @return случайная ошибка скорости в м/с или null при отсутствии данных
+         */
         public Double getSpeedRandom() {
             return speedRandom;
         }
 
+        /**
+         * Задаёт случайную составляющую ошибки скорости в м/с.
+         *
+         * @param v случайную составляющую ошибки скорости в м/с или null для очистки поля
+         */
         public void setSpeedRandom(Double v) {
             this.speedRandom = v;
         }
 
+        /**
+         * Возвращает полную среднеквадратическую ошибку скорости в м/с.
+         *
+         * @return полная ошибка скорости в м/с или null при отсутствии данных
+         */
         public Double getSpeedTotal() {
             return speedTotal;
         }
 
+        /**
+         * Задаёт полную среднеквадратическую ошибку скорости в м/с.
+         *
+         * @param v полную среднеквадратическую ошибку скорости в м/с или null для очистки поля
+         */
         public void setSpeedTotal(Double v) {
             this.speedTotal = v;
         }
 
-        /** Динамическая ошибка заданной величины: ERD или EVD. */
+        /**
+         * Динамическая ошибка заданной величины: ERD или EVD.
+         *
+         * @param q исследуемая величина, дальность или скорость
+         * @return Динамическая ошибка заданной величины: ERD или EVD
+         */
         public Double getDynamic(Quantity q) {
             return q == Quantity.SPEED ? speedDynamic : rangeDynamic;
         }
 
-        /** Случайная ошибка заданной величины: ERS или EVS. */
+        /**
+         * Случайная ошибка заданной величины: ERS или EVS.
+         *
+         * @param q исследуемая величина, дальность или скорость
+         * @return Случайная ошибка заданной величины: ERS или EVS
+         */
         public Double getRandom(Quantity q) {
             return q == Quantity.SPEED ? speedRandom : rangeRandom;
         }
 
-        /** Полная ошибка заданной величины: ER или EV. */
+        /**
+         * Полная ошибка заданной величины: ER или EV.
+         *
+         * @param q исследуемая величина, дальность или скорость
+         * @return Полная ошибка заданной величины: ER или EV
+         */
         public Double getTotal(Quantity q) {
             return q == Quantity.SPEED ? speedTotal : rangeTotal;
         }
 
-        /** Заносит три числа заданной величины. */
+        /**
+         * Заносит три числа заданной величины.
+         *
+         * @param q исследуемая величина, дальность или скорость
+         * @param dynamic динамическая составляющая или null для незаполненной ячейки
+         * @param random случайная составляющая или null для незаполненной ячейки
+         * @param total полная ошибка или null для незаполненной ячейки
+         */
         public void set(Quantity q, Double dynamic, Double random, Double total) {
             if (q == Quantity.SPEED) {
                 speedDynamic = dynamic;
@@ -427,20 +648,39 @@ public class Notebook {
             set(Quantity.SPEED, null, null, null);
         }
 
+        /**
+         * Проверяет, была ли строка отмечена при сопоставлении с расчётом.
+         *
+         * @return true для строки, отмеченной при сверке
+         */
         public boolean isSuspicious() {
             return suspicious;
         }
 
+        /**
+         * Задаёт признак расхождения с расчётом при сверке.
+         *
+         * @param suspicious true для выделения расхождения при сверке
+         */
         public void setSuspicious(boolean suspicious) {
             this.suspicious = suspicious;
         }
 
-        /** Все три числа выписаны. */
+        /**
+         * Все три числа выписаны.
+         *
+         * @return true при заполнении требуемых составляющих ошибки
+         */
         public boolean isFilled() {
             return rangeDynamic != null && rangeRandom != null && rangeTotal != null;
         }
 
-        /** Все три числа заданной величины выписаны. */
+        /**
+         * Все три числа заданной величины выписаны.
+         *
+         * @param q исследуемая величина, дальность или скорость
+         * @return true при заполнении требуемых составляющих ошибки
+         */
         public boolean isFilled(Quantity q) {
             return getDynamic(q) != null && getRandom(q) != null && getTotal(q) != null;
         }
@@ -449,6 +689,10 @@ public class Notebook {
          * Степень полинома, при которой получены числа этой строки: запомненная
          * вместе с ними, а если режим не запомнен – в пункте а сам изменяемый
          * параметр, в остальных пунктах степень, принятая по итогам пункта а.
+         *
+         * @param item пункт исследования тетради
+         * @param chosenDegree степень, выбранная по результатам исследования
+         * @return степень, действующая для этой строки
          */
         public int degree(Item item, int chosenDegree) {
             if (degree != null) {
@@ -461,6 +705,11 @@ public class Notebook {
          * Выписаны ли все числа, которые требуются при заданных измеряемых
          * параметрах. Ошибки скорости при m = 0 и измерении дальности не
          * определены и не требуются.
+         *
+         * @param measured состав измеряемых величин
+         * @param item пункт исследования тетради
+         * @param chosenDegree степень, выбранная по результатам исследования
+         * @return true при наличии всех требуемых значений
          */
         public boolean isComplete(InputData.Measured measured, Item item, int chosenDegree) {
             boolean any = false;
@@ -476,13 +725,21 @@ public class Notebook {
             return any;
         }
 
-        /** Выписано ли хоть одно число строки – дальности или скорости. */
+        /**
+         * Выписано ли хоть одно число строки – дальности или скорости.
+         *
+         * @return true при наличии хотя бы одного введённого числа
+         */
         public boolean hasAnyNumber() {
             return rangeDynamic != null || rangeRandom != null || rangeTotal != null
                     || speedDynamic != null || speedRandom != null || speedTotal != null;
         }
 
-        /** Запоминает режим обработки, при котором получены эти числа. */
+        /**
+         * Запоминает режим обработки, при котором получены эти числа.
+         *
+         * @param d условия расчёта или null для удаления сведений о режиме
+         */
         public void setMode(InputData d) {
             degree = d == null ? null : d.getDegree();
             sampleSize = d == null ? null : d.getSampleSize();
@@ -490,29 +747,58 @@ public class Notebook {
             anchor = d == null ? null : d.getAnchor();
         }
 
-        /** Известен ли режим, при котором получены эти числа. */
+        /**
+         * Известен ли режим, при котором получены эти числа.
+         *
+         * @return true при наличии параметров режима в строке
+         */
         public boolean hasMode() {
             return degree != null && sampleSize != null
                     && step != null && anchor != null;
         }
 
+        /**
+         * Возвращает степень полинома, при измерении одной скорости это степень полинома скорости.
+         *
+         * @return степень полинома или null при отсутствии сведений о режиме
+         */
         public Integer getDegree() {
             return degree;
         }
 
+        /**
+         * Возвращает число отсчётов N в одной выборке.
+         *
+         * @return число измерений в выборке или null при неизвестном режиме
+         */
         public Integer getSampleSize() {
             return sampleSize;
         }
 
+        /**
+         * Возвращает шаг между измерениями в секундах.
+         *
+         * @return шаг в секундах либо null, когда режим не записан
+         */
         public Double getStep() {
             return step;
         }
 
+        /**
+         * Возвращает номер отсчёта привязки M0 от 1 до N.
+         *
+         * @return номер отсчёта от единицы или null при неизвестном режиме
+         */
         public Integer getAnchor() {
             return anchor;
         }
 
-        /** Исходные данные с запомненным режимом обработки. */
+        /**
+         * Исходные данные с запомненным режимом обработки.
+         *
+         * @param base исходный набор условий до изменения режима
+         * @return Исходные данные с запомненным режимом обработки
+         */
         public InputData toInputData(InputData base) {
             InputData d = base.clone();
             d.setDegree(degree);
@@ -523,7 +809,12 @@ public class Notebook {
         }
     }
 
-    /** Содержимое одного пункта задания. */
+    /**
+     * Содержимое одного пункта задания.
+     * При выборе нового пункта введённые строки и текст вывода остаются на своей странице.
+     *
+     * @author ssv
+     */
     public static class Page {
 
         private final List<Line> lines = new ArrayList<>();
@@ -531,18 +822,38 @@ public class Notebook {
         /** Номер источника в прежних записях журнала. На сверку не влияет. */
         private int sourceRow = 1;
 
+        /**
+         * Возвращает список строк страницы в порядке отображения.
+         *
+         * @return список строк страницы в порядке отображения
+         */
         public List<Line> getLines() {
             return lines;
         }
 
+        /**
+         * Возвращает текст вывода обучающегося по пункту.
+         *
+         * @return текст вывода обучающегося по пункту
+         */
         public String getConclusion() {
             return conclusion;
         }
 
+        /**
+         * Задаёт текст вывода обучающегося по пункту.
+         *
+         * @param conclusion вывод обучающегося по пункту
+         */
         public void setConclusion(String conclusion) {
             this.conclusion = conclusion == null ? "" : conclusion;
         }
 
+        /**
+         * Ищет хотя бы одну строку с введёнными характеристиками ошибок.
+         *
+         * @return true, если на странице имеются введённые данные
+         */
         public boolean hasEntries() {
             for (Line line : lines) {
                 if (line.hasAnyNumber()) {
@@ -552,7 +863,14 @@ public class Notebook {
             return false;
         }
 
-        /** Для сверки нужна первая выборка каждого заполненного опыта. */
+        /**
+         * Для сверки нужна первая выборка каждого заполненного опыта.
+         *
+         * @param base исходный набор условий до изменения режима
+         * @param item пункт исследования тетради
+         * @param chosen выбранная степень полинома
+         * @return описание проблемы с исходной выборкой или null при отсутствии замечаний
+         */
         public String sourceIssue(InputData base, Item item, int chosen) {
             for (Line line : lines) {
                 if (!line.hasAnyNumber()) continue;
@@ -565,10 +883,20 @@ public class Notebook {
             return null;
         }
 
+        /**
+         * Возвращает номер исходной строки для совместимости с ранее сохранёнными тетрадями.
+         *
+         * @return номер исходной строки сохранённой страницы, по умолчанию 1
+         */
         public int getSourceRow() {
             return sourceRow;
         }
 
+        /**
+         * Задаёт номер исходной строки для совместимости с ранее сохранёнными тетрадями.
+         *
+         * @param sourceRow номер исходной строки с единицы для совместимости с журналом
+         */
         public void setSourceRow(int sourceRow) {
             this.sourceRow = sourceRow;
         }
@@ -580,6 +908,9 @@ public class Notebook {
          * не из числа предусмотренных заданием, – она заводится и ставится
          * на своё место по возрастанию параметра, чтобы точки на графике
          * шли по порядку. Уже занесённые числа при этом не трогаются.
+         *
+         * @param value значение изменяемого параметра пункта
+         * @return существующая строка с учётом допуска или новая строка, вставленная по возрастанию параметра
          */
         public Line lineFor(double value) {
             for (Line l : lines) {
@@ -611,6 +942,8 @@ public class Notebook {
          * в одной строке, остаётся описание по заданию.
          *
          * @param chosenDegree степень, принятая по итогам пункта а
+         * @param item пункт исследования тетради
+         * @return подпись фактических условий исследования
          */
         public String conditions(Item item, int chosenDegree) {
             return conditions(item, chosenDegree, InputData.Measured.RANGE);
@@ -623,6 +956,9 @@ public class Notebook {
          * и дальности, и скорости). Смысл описания от этого не меняется.
          *
          * @param measured измеряемые параметры по исходным данным
+         * @param item пункт исследования тетради
+         * @param chosenDegree степень, выбранная по результатам исследования
+         * @return подпись фактических условий исследования
          */
         public String conditions(Item item, int chosenDegree, InputData.Measured measured) {
             List<Line> known = new ArrayList<>();
@@ -684,6 +1020,10 @@ public class Notebook {
          * не сразу после расчёта, а позже и все подряд, у строк окажется
          * один и тот же (последний) режим – такие строки в описание условий
          * не берутся.
+         *
+         * @param l строка исследуемого режима
+         * @param item пункт исследования тетради
+         * @return true при соответствии режима условиям пункта
          */
         private static boolean modeFits(Line l, Item item) {
             double v;
@@ -697,7 +1037,13 @@ public class Notebook {
             return Math.abs(v - l.getParameter()) / scale < 1e-6;
         }
 
-        /** Значения одного параметра режима по строкам, без повторов. */
+        /**
+         * Значения одного параметра режима по строкам, без повторов.
+         *
+         * @param src исходные данные
+         * @param parameter исследуемый параметр пункта
+         * @return Значения одного параметра режима по строкам, без повторов
+         */
         private static List<String> distinct(List<Line> src, Item parameter) {
             List<String> out = new ArrayList<>();
             for (Line l : src) {
@@ -715,11 +1061,21 @@ public class Notebook {
             return out;
         }
 
+        /**
+         * Форматирует число для таблицы или пояснения без изменения исходного значения.
+         *
+         * @param v числовое значение для преобразования
+         * @return текстовое представление числа для вывода
+         */
         private static String num(double v) {
             return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
         }
 
-        /** Заполнена ли страница настолько, чтобы строить график. */
+        /**
+         * Заполнена ли страница настолько, чтобы строить график.
+         *
+         * @return true при достаточном заполнении страницы для графика
+         */
         public boolean isReady() {
             int filled = 0;
             for (Line l : lines) {
@@ -738,6 +1094,8 @@ public class Notebook {
          *
          * @param measured     измеряемые параметры по исходным данным
          * @param chosenDegree степень, принятая по итогам пункта а
+         * @param item пункт исследования тетради
+         * @return true при достаточном заполнении страницы для графика
          */
         public boolean isReady(InputData.Measured measured, Item item, int chosenDegree) {
             for (Quantity q : Quantity.of(measured)) {
@@ -748,7 +1106,15 @@ public class Notebook {
             return true;
         }
 
-        /** Число строк, где выписаны все три числа заданной величины. */
+        /**
+         * Число строк, где выписаны все три числа заданной величины.
+         *
+         * @param q исследуемая величина, дальность или скорость
+         * @param item пункт исследования тетради
+         * @param chosenDegree степень, выбранная по результатам исследования
+         * @param measured состав измеряемых величин
+         * @return Число строк, где выписаны все три числа заданной величины
+         */
         public int filledCount(Quantity q, Item item, int chosenDegree,
                 InputData.Measured measured) {
             int filled = 0;
@@ -770,14 +1136,27 @@ public class Notebook {
      */
     private int chosenDegree = 2;
 
+    /**
+     * Возвращает степень полинома, выбранную для последующих пунктов.
+     *
+     * @return степень, выбранная для последующих пунктов
+     */
     public int getChosenDegree() {
         return chosenDegree;
     }
 
+    /**
+     * Задаёт степень полинома, выбранную для последующих пунктов.
+     *
+     * @param chosenDegree степень, выбранная по результатам исследования
+     */
     public void setChosenDegree(int chosenDegree) {
         this.chosenDegree = chosenDegree;
     }
 
+    /**
+     * Подготавливает страницы всех пунктов и заполняет начальные значения параметров.
+     */
     public Notebook() {
         for (Item item : Item.values()) {
             Page p = new Page();
@@ -788,11 +1167,21 @@ public class Notebook {
         }
     }
 
+    /**
+     * Находит страницу, созданную при инициализации тетради.
+     *
+     * @param item пункт исследования тетради
+     * @return страница указанного пункта, принадлежащая этой тетради
+     */
     public Page page(Item item) {
         return pages.get(item);
     }
 
-    /** Сколько пунктов задания заполнено настолько, чтобы строить график. */
+    /**
+     * Сколько пунктов задания заполнено настолько, чтобы строить график.
+     *
+     * @return число готовых к построению пунктов
+     */
     public int readyCount() {
         int n = 0;
         for (Page p : pages.values()) {
@@ -803,7 +1192,12 @@ public class Notebook {
         return n;
     }
 
-    /** То же с учётом измеряемых параметров (см. {@link Page#isReady(InputData.Measured, Item, int)}). */
+    /**
+     * То же с учётом измеряемых параметров (см. {@link Page#isReady(InputData.Measured, Item, int)}).
+     *
+     * @param measured состав измеряемых величин
+     * @return число готовых к построению пунктов
+     */
     public int readyCount(InputData.Measured measured) {
         int n = 0;
         for (Map.Entry<Item, Page> e : pages.entrySet()) {

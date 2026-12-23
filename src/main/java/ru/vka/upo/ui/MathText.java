@@ -26,12 +26,17 @@ import java.util.List;
  * Этого достаточно для формул лабораторной работы, а главное – корень
  * получается настоящим, с крышкой над подкоренным выражением, чего простой
  * разметкой не добиться. Внешних библиотек не требуется.
+ *
+ * @author ssv
  */
 public final class MathText {
 
     private static final BufferedImage PROBE =
             new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private MathText() {
     }
 
@@ -41,7 +46,13 @@ public final class MathText {
      */
     public static final int SCALE = 2;
 
-    /** Картинка с формулой; прозрачных полей нет, фон белый. */
+    /**
+     * Картинка с формулой; прозрачных полей нет, фон белый.
+     *
+     * @param expression текст математического выражения
+     * @param size размер при отрисовке в пикселях
+     * @return Картинка с формулой
+     */
     public static BufferedImage render(String expression, int size) {
         Font font = new Font(Font.SERIF, Font.PLAIN, size);
         Graphics2D probe = PROBE.createGraphics();
@@ -71,22 +82,47 @@ public final class MathText {
 
     // ------------------------------------------------------------- разметка
 
-    /** Прямоугольник с формулой: ширина и высоты над и под опорной линией. */
+    /**
+     * Прямоугольник с формулой: ширина и высоты над и под опорной линией.
+     * Размеры задаются относительно базовой линии, поэтому блоки разных шрифтов можно объединять в одно
+     * выражение.
+     *
+     * @author ssv
+     */
     abstract static class Box {
 
         double width;
         double ascent;
         double descent;
 
+        /**
+         * Выводит фрагмент формулы относительно общей базовой линии.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param x абсцисса в пикселях
+         * @param baseline ордината базовой линии текста в пикселях
+         */
         abstract void draw(Graphics2D g, double x, double baseline);
     }
 
-    /** Простой текст. */
+    /**
+     * Простой текст.
+     * Размеры вычисляются при создании по метрикам выбранного шрифта.
+     *
+     * @author ssv
+     */
     private static class TextBox extends Box {
 
         private final String text;
         private final Font font;
 
+        /**
+         * Вычисляет ширину, высоту и положение строки относительно базовой линии шрифта.
+         *
+         * @param text текст для отображения
+         * @param font основной шрифт выражения
+         * @param fm метрики шрифта
+         */
         TextBox(String text, Font font, FontMetrics fm) {
             this.text = text;
             this.font = font;
@@ -95,6 +131,13 @@ public final class MathText {
             this.descent = fm.getDescent();
         }
 
+        /**
+         * Выводит фрагмент формулы относительно общей базовой линии.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param x абсцисса в пикселях
+         * @param baseline ордината базовой линии текста в пикселях
+         */
         @Override
         void draw(Graphics2D g, double x, double baseline) {
             Font old = g.getFont();
@@ -104,11 +147,21 @@ public final class MathText {
         }
     }
 
-    /** Последовательность выражений. */
+    /**
+     * Последовательность выражений.
+     * Новые элементы располагаются справа и выравниваются по общей базовой линии.
+     *
+     * @author ssv
+     */
     private static class HBox extends Box {
 
         private final List<Box> items = new ArrayList<>();
 
+        /**
+         * Присоединяет фрагмент справа и пересчитывает ширину и высоту строки.
+         *
+         * @param b добавляемый фрагмент формулы
+         */
         void add(Box b) {
             items.add(b);
             width += b.width;
@@ -116,6 +169,13 @@ public final class MathText {
             descent = Math.max(descent, b.descent);
         }
 
+        /**
+         * Выводит фрагмент формулы относительно общей базовой линии.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param x абсцисса в пикселях
+         * @param baseline ордината базовой линии текста в пикселях
+         */
         @Override
         void draw(Graphics2D g, double x, double baseline) {
             double cx = x;
@@ -126,13 +186,25 @@ public final class MathText {
         }
     }
 
-    /** Верхний или нижний индекс. */
+    /**
+     * Верхний или нижний индекс.
+     * Знак смещения определяет положение индекса над строкой или под ней.
+     *
+     * @author ssv
+     */
     private static class ScriptBox extends Box {
 
         private final Box script;
         private final boolean up;
         private final double shift;
 
+        /**
+         * Размещает верхний или нижний индекс со смещением относительно строки.
+         *
+         * @param script блок индекса
+         * @param up true для верхнего индекса, false для нижнего
+         * @param shift вертикальное смещение в пикселях
+         */
         ScriptBox(Box script, boolean up, double shift) {
             this.script = script;
             this.up = up;
@@ -142,19 +214,38 @@ public final class MathText {
             this.descent = up ? Math.max(0, script.descent - shift) : script.descent + shift;
         }
 
+        /**
+         * Выводит фрагмент формулы относительно общей базовой линии.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param x абсцисса в пикселях
+         * @param baseline ордината базовой линии текста в пикселях
+         */
         @Override
         void draw(Graphics2D g, double x, double baseline) {
             script.draw(g, x, baseline + (up ? -shift : shift));
         }
     }
 
-    /** Дробь. */
+    /**
+     * Дробь.
+     * Ширина зависит от более широкой части дроби, числитель и знаменатель центрируются.
+     *
+     * @author ssv
+     */
     private static class FracBox extends Box {
 
         private final Box top;
         private final Box bottom;
         private final double gap;
 
+        /**
+         * Рассчитывает общий размер дроби по числителю и знаменателю.
+         *
+         * @param top числитель дроби
+         * @param bottom знаменатель дроби
+         * @param gap зазор между частями дроби в пикселях
+         */
         FracBox(Box top, Box bottom, double gap) {
             this.top = top;
             this.bottom = bottom;
@@ -164,6 +255,13 @@ public final class MathText {
             this.descent = bottom.ascent + bottom.descent + gap * 0.4;
         }
 
+        /**
+         * Выводит фрагмент формулы относительно общей базовой линии.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param x абсцисса в пикселях
+         * @param baseline ордината базовой линии текста в пикселях
+         */
         @Override
         void draw(Graphics2D g, double x, double baseline) {
             double line = baseline - gap * 0.9;
@@ -174,13 +272,25 @@ public final class MathText {
         }
     }
 
-    /** Корень: знак радикала и черта над подкоренным выражением. */
+    /**
+     * Корень: знак радикала и черта над подкоренным выражением.
+     * В ширине блока учитывается место для знака корня, в высоте — для верхней черты.
+     *
+     * @author ssv
+     */
     private static class SqrtBox extends Box {
 
         private final Box inner;
         private final double signWidth;
         private final double lift;
 
+        /**
+         * Резервирует место для радикала и подкоренного выражения.
+         *
+         * @param inner подкоренное выражение
+         * @param signWidth ширина знака корня в пикселях
+         * @param lift высота верхней черты над выражением
+         */
         SqrtBox(Box inner, double signWidth, double lift) {
             this.inner = inner;
             this.signWidth = signWidth;
@@ -190,6 +300,13 @@ public final class MathText {
             this.descent = inner.descent;
         }
 
+        /**
+         * Выводит фрагмент формулы относительно общей базовой линии.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param x абсцисса в пикселях
+         * @param baseline ордината базовой линии текста в пикселях
+         */
         @Override
         void draw(Graphics2D g, double x, double baseline) {
             double top = baseline - inner.ascent - lift * 0.75;
@@ -209,7 +326,12 @@ public final class MathText {
 
     // -------------------------------------------------------------- разбор
 
-    /** Замены для греческих букв и знаков. */
+    /**
+     * Замены для греческих букв и знаков.
+     *
+     * @param name имя элемента
+     * @return Замены для греческих букв и знаков
+     */
     private static String symbol(String name) {
         switch (name) {
             case "alpha": return "α";
@@ -232,7 +354,12 @@ public final class MathText {
         }
     }
 
-    /** Разбор выражения в прямоугольники. */
+    /**
+     * Разбор выражения в прямоугольники.
+     * Последовательно потребляет символы выражения и формирует блоки для последующего рисования.
+     *
+     * @author ssv
+     */
     private static class Parser {
 
         private final String src;
@@ -240,16 +367,34 @@ public final class MathText {
         private final Graphics2D g;
         private int pos;
 
+        /**
+         * Устанавливает исходный текст и метрики для последовательного разбора формулы.
+         *
+         * @param src строка формулы в поддерживаемой разметке
+         * @param font основной шрифт выражения
+         * @param g контекст рисования текущего кадра
+         */
         Parser(String src, Font font, Graphics2D g) {
             this.src = src;
             this.font = font;
             this.g = g;
         }
 
+        /**
+         * Начинает разбор выражения без ограничителя вложенной группы.
+         *
+         * @return дерево фрагментов всей формулы
+         */
         Box parse() {
             return parseUntil('\0');
         }
 
+        /**
+         * Обрабатывает текст, индексы и команды до конца текущей группы.
+         *
+         * @param stop символ окончания группы
+         * @return последовательность фрагментов до ограничителя или конца выражения
+         */
         private Box parseUntil(char stop) {
             HBox box = new HBox();
             StringBuilder text = new StringBuilder();
@@ -277,6 +422,11 @@ public final class MathText {
             return box;
         }
 
+        /**
+         * Разбирает управляющую последовательность и добавляет соответствующий знак или группу.
+         *
+         * @param box последовательность, в которую добавляется фрагмент
+         */
         private void command(HBox box) {
             StringBuilder name = new StringBuilder();
             while (pos < src.length() && Character.isLetter(src.charAt(pos))) {
@@ -298,7 +448,12 @@ public final class MathText {
             }
         }
 
-        /** Содержимое фигурных скобок, набранное шрифтом заданного размера. */
+        /**
+         * Содержимое фигурных скобок, набранное шрифтом заданного размера.
+         *
+         * @param size размер при отрисовке в пикселях
+         * @return Содержимое фигурных скобок, набранное шрифтом заданного размера
+         */
         private Box group(float size) {
             while (pos < src.length() && src.charAt(pos) == ' ') {
                 pos++;
@@ -331,6 +486,12 @@ public final class MathText {
             return b;
         }
 
+        /**
+         * Переносит накопленный текст в строку формулы и очищает буфер.
+         *
+         * @param box последовательность, в которую добавляется фрагмент
+         * @param text текст для отображения
+         */
         private void flush(HBox box, StringBuilder text) {
             if (text.length() == 0) {
                 return;

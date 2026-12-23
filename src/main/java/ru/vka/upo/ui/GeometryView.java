@@ -33,6 +33,9 @@ import ru.vka.upo.model.InputData;
  *
  * При бортовом измерителе чертёж тот же: измеритель и объект лишь меняются
  * местами – измеритель на КА (точка на орбите), объект на поверхности.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class GeometryView extends JPanel {
 
@@ -48,12 +51,21 @@ public class GeometryView extends JPanel {
     private Trajectory trajectory;
     private double currentTime;
 
+    /**
+     * Подготавливает фон и размеры плоской схемы пролёта.
+     */
     public GeometryView() {
         setBackground(SKY);
         setPreferredSize(new Dimension(360, 300));
     }
 
-    /** Задаёт обстановку и момент времени, для которого показано положение. */
+    /**
+     * Задаёт обстановку и момент времени, для которого показано положение.
+     *
+     * @param data исходные параметры измерений и обработки
+     * @param trajectory модель движения объекта
+     * @param currentTime отображаемый момент времени, с
+     */
     public void show(InputData data, Trajectory trajectory, double currentTime) {
         this.data = data;
         this.trajectory = trajectory;
@@ -61,6 +73,11 @@ public class GeometryView extends JPanel {
         repaint();
     }
 
+    /**
+     * Рисует положение объекта относительно измерителя в границах компонента.
+     *
+     * @param g0 исходный графический контекст компонента
+     */
     @Override
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
@@ -193,6 +210,12 @@ public class GeometryView extends JPanel {
     /**
      * Выводит строку, при нехватке места уменьшая шрифт: подпись не должна
      * выходить за поле рисунка.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param text текст для отображения
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param maxWidth предельная ширина текста в пикселях
      */
     private static void drawFitted(Graphics2D g, String text, int x, int y, int maxWidth) {
         Font f = g.getFont();
@@ -207,7 +230,13 @@ public class GeometryView extends JPanel {
         g.setFont(f);
     }
 
-    /** Центральный угол со знаком: до траверза объект слева, после – справа. */
+    /**
+     * Центральный угол со знаком: до траверза объект слева, после – справа.
+     *
+     * @param orb орбитальная модель движения
+     * @param t время в секундах от начала измерений
+     * @return Центральный угол со знаком: до траверза объект слева, после – справа
+     */
     private static double signed(Trajectory.Orbital orb, double t) {
         double gamma = orb.centralAngle(t);
         return t < orb.closestApproachTime() ? -gamma : gamma;

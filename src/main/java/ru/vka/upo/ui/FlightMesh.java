@@ -9,9 +9,13 @@ import java.util.zip.GZIPInputStream;
 import ru.vka.upo.ui.Flight3D.Vec;
 import static java.lang.Math.*;
 
-/** Ортографическая отрисовка моделей NASA с буфером глубины и сглаживанием.
+/**
+ * Ортографическая отрисовка моделей NASA с буфером глубины и сглаживанием.
  * Координаты нормированы по размаху панелей КА либо диаметру зеркала.
- * Источники и описание преобразования — в models.txt. */
+ * Источники и описание преобразования — в models.txt.
+ *
+ * @author ssv
+ */
 final class FlightMesh {
     private static final int AA = 3;
     private final Part[] parts;
@@ -20,11 +24,23 @@ final class FlightMesh {
     private int[] pixels;
     private int width;
 
+    /**
+     * Группа треугольников одного узла модели. Хранит исходные вершины отдельно от буфера проекции для
+     * повторной отрисовки.
+     *
+     * @author ssv
+     */
     private static final class Part {
         final int joint, color;
         final float[] local, view;
         final int[] indices;
 
+        /**
+         * Читает вершины, цвет и треугольники одной части сетки из потока.
+         *
+         * @param in открытый поток данных
+         * @throws IOException при ошибке чтения или записи файла для FlightMesh
+         */
         Part(DataInputStream in) throws IOException {
             joint = in.readUnsignedByte();
             color = in.readInt();
@@ -36,6 +52,12 @@ final class FlightMesh {
         }
     }
 
+    /**
+     * Загружает сжатую модель из ресурсов приложения и разделяет её на подвижные узлы.
+     *
+     * @param name имя модели в ресурсах без расширения
+     * @throws IllegalStateException если ресурс модели отсутствует или повреждён
+     */
     FlightMesh(String name) {
         String path = "/ru/vka/upo/" + name + ".mesh.gz";
         try (InputStream source = FlightMesh.class.getResourceAsStream(path)) {
@@ -49,6 +71,18 @@ final class FlightMesh {
         }
     }
 
+    /**
+     * Проецирует части сетки по осям их шарниров и выводит изображение с учётом глубины.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param size размер при отрисовке в пикселях
+     * @param right горизонтальная ось камеры
+     * @param up вертикальная ось камеры
+     * @param eye направление на наблюдателя
+     * @param axes локальные базисы частей модели по номерам шарниров
+     */
     void draw(Graphics2D g, double x, double y, double size, Vec right, Vec up, Vec eye,
               Vec[]... axes) {
         int side = (int) ceil(size * .70) * 2;
@@ -100,6 +134,15 @@ final class FlightMesh {
         g.drawImage(image, left, top, left+side, top+side, 0, 0, side, side, null);
     }
 
+    /**
+     * Растеризует грань сетки с проверкой глубины пикселей.
+     *
+     * @param p буфер проекций вершин
+     * @param a смещение первой вершины в буфере
+     * @param b смещение второй вершины в буфере
+     * @param c смещение третьей вершины в буфере
+     * @param color цвет отрисовки
+     */
     private void triangle(float[] p, int a, int b, int c, int color) {
         float x = p[a], y = p[a+1], z = p[a+2];
         float ux = p[b]-x, uy = p[b+1]-y, uz = p[b+2]-z;

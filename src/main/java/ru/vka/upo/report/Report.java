@@ -20,9 +20,14 @@ import ru.vka.upo.model.Student;
  * варианта, заполненные им таблицы, построенные по этим таблицам графики
  * и написанные им выводы. Ничего сверх этого программа в отчёт не
  * добавляет: если строка таблицы не заполнена, она такой и останется.
+ *
+ * @author ssv
  */
 public final class Report {
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private Report() {
     }
 
@@ -34,6 +39,7 @@ public final class Report {
      * @param data     исходные данные варианта
      * @param notebook рабочая тетрадь
      * @param charts   готовые изображения графиков по пунктам задания
+     * @throws IOException если не удалось сформировать или записать часть документа
      */
     public static void write(Path file, Student student, InputData data,
             Notebook notebook, Map<Notebook.Item, BufferedImage> charts)
@@ -52,6 +58,11 @@ public final class Report {
      *
      * @param rangeCharts графики ошибок дальности по пунктам задания
      * @param speedCharts графики ошибок скорости по пунктам задания
+     * @param file путь к файлу
+     * @param student данные обучающегося текущего сеанса
+     * @param data исходные параметры измерений и обработки
+     * @param notebook рабочая тетрадь обучающегося
+     * @throws IOException если не удалось сформировать или записать часть документа
      */
     public static void write(Path file, Student student, InputData data,
             Notebook notebook, Map<Notebook.Item, BufferedImage> rangeCharts,
@@ -150,7 +161,12 @@ public final class Report {
         doc.save(file);
     }
 
-    /** Имя файла отчёта: по фамилии, группе и варианту. */
+    /**
+     * Имя файла отчёта: по фамилии, группе и варианту.
+     *
+     * @param student данные обучающегося текущего сеанса
+     * @return Имя файла отчёта: по фамилии, группе и варианту
+     */
     public static String fileName(Student student) {
         String name = student.getName().replaceAll("[\\\\/:*?\"<>|]", "").trim();
         if (name.isEmpty()) {
@@ -163,6 +179,12 @@ public final class Report {
     /** Знак неопределённого значения: ошибка скорости при m = 0. */
     private static final String UNDEFINED = "–";
 
+    /**
+     * Форматирует число для таблицы или пояснения без изменения исходного значения.
+     *
+     * @param v число или null при отсутствии значения
+     * @return представление для отчёта, пустая строка для отсутствующего числа или NaN
+     */
     private static String num(Double v) {
         if (v == null || Double.isNaN(v)) {
             return "";
@@ -177,6 +199,12 @@ public final class Report {
         return String.format(Locale.ROOT, "%.4g", v);
     }
 
+    /**
+     * Форматирует число для таблицы или пояснения без изменения исходного значения.
+     *
+     * @param v числовое значение для преобразования
+     * @return представление для отчёта, пустая строка для отсутствующего числа или NaN
+     */
     private static String num(double v) {
         return num(Double.valueOf(v));
     }

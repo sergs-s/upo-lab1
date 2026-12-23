@@ -32,6 +32,8 @@ import javax.imageio.ImageIO;
  *
  * Без этого и в Windows, и в Linux показывался бы стандартный значок Java
  * (кофейная чашка) либо пустой прямоугольник Swing.
+ *
+ * @author ssv
  */
 public final class Emblem {
 
@@ -41,6 +43,9 @@ public final class Emblem {
     /** Загруженные изображения; загружаются один раз при первом обращении. */
     private static List<Image> images;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private Emblem() {
     }
 
@@ -51,6 +56,8 @@ public final class Emblem {
      * (например, программу запустили из распакованной папки с потерянными
      * файлами). Это не ошибка, из-за которой стоит останавливать работу:
      * программа просто останется со стандартным значком.
+     *
+     * @return доступные размеры эмблемы приложения
      */
     public static synchronized List<Image> images() {
         if (images == null) {
@@ -65,7 +72,11 @@ public final class Emblem {
         return images;
     }
 
-    /** Самое крупное изображение значка или null, если значок недоступен. */
+    /**
+     * Самое крупное изображение значка или null, если значок недоступен.
+     *
+     * @return Самое крупное изображение значка или null, если значок недоступен
+     */
     public static Image large() {
         Image img = load("emblem.png");
         if (img != null) {
@@ -75,7 +86,11 @@ public final class Emblem {
         return all.isEmpty() ? null : all.get(all.size() - 1);
     }
 
-    /** Ставит значок окну: заголовок окна и панель задач. */
+    /**
+     * Ставит значок окну: заголовок окна и панель задач.
+     *
+     * @param window окно приложения
+     */
     public static void applyTo(Window window) {
         List<Image> all = images();
         if (window != null && !all.isEmpty()) {
@@ -118,6 +133,9 @@ public final class Emblem {
      * Путь указывается от корня jar-а (с ведущей косой чертой): сам класс
      * лежит в пакете ru.vka.upo.ui, а файлы значка – в ru/vka/upo, и без
      * ведущей косой черты поиск шёл бы в папке пакета и ничего не находил.
+     *
+     * @param name имя элемента
+     * @return изображение ресурса либо null при ошибке загрузки
      */
     private static Image load(String name) {
         try (InputStream in = Emblem.class.getResourceAsStream("/ru/vka/upo/" + name)) {

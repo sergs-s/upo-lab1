@@ -22,6 +22,8 @@ import java.awt.image.BufferedImage;
  * показывается вдвое меньше, чем нарисована, и линии с буквами выходят
  * чёткими, а не размытыми. Условные обозначения вынесены под поле графика –
  * так подписи заведомо не налезают на кривые.
+ *
+ * @author ssv
  */
 public final class MathFigures {
 
@@ -36,14 +38,29 @@ public final class MathFigures {
     private static final Color TRUTH = new Color(0x9E, 0xC3, 0xE0);
     private static final Color DYNAMIC = new Color(0x8E, 0x44, 0xAD);
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private MathFigures() {
     }
 
-    /** Холст заданного логического размера, начерченный вдвое крупнее. */
+    /**
+     * Холст заданного логического размера, начерченный вдвое крупнее.
+     *
+     * @param w ширина области в пикселях
+     * @param h высота области в пикселях
+     * @return Холст заданного логического размера, начерченный вдвое крупнее
+     */
     private static BufferedImage canvas(int w, int h) {
         return new BufferedImage(w * SCALE, h * SCALE, BufferedImage.TYPE_INT_RGB);
     }
 
+    /**
+     * Очищает холст и устанавливает масштаб подготовки иллюстрации.
+     *
+     * @param img растровое изображение
+     * @return подготовленный контекст рисунка с белым фоном, после рисования следует вызвать dispose
+     */
     private static Graphics2D start(BufferedImage img) {
         Graphics2D g = img.createGraphics();
         g.setColor(Color.WHITE);
@@ -59,6 +76,17 @@ public final class MathFigures {
         return g;
     }
 
+    /**
+     * Рисует координатные оси со стрелками и обозначениями величин.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param x0 начальная абсцисса в пикселях
+     * @param y0 начальная ордината в пикселях
+     * @param x1 конечная абсцисса в пикселях
+     * @param y1 конечная ордината в пикселях
+     * @param xName обозначение горизонтальной оси
+     * @param yName обозначение вертикальной оси
+     */
     private static void axes(Graphics2D g, int x0, int y0, int x1, int y1,
             String xName, String yName) {
         g.setColor(AXIS);
@@ -81,6 +109,14 @@ public final class MathFigures {
     /**
      * Условные обозначения одной строкой под полем графика. Подписи стоят
      * не у кривых, а здесь, поэтому пересечься с ними не могут.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param maxX правая граница подписи в пикселях
+     * @param colors цвета рядов в порядке подписей
+     * @param titles подписи рядов
+     * @return позиция после размещения легенды в пикселях
      */
     private static int legend(Graphics2D g, int x, int y, int maxX, Color[] colors,
             String[] titles) {
@@ -105,7 +141,15 @@ public final class MathFigures {
         return cy;
     }
 
-    /** Пояснение под рисунком; длинная строка переносится по словам. */
+    /**
+     * Пояснение под рисунком; длинная строка переносится по словам.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param text текст для отображения
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param maxX правая граница подписи в пикселях
+     */
     private static void note(Graphics2D g, String text, int x, int y, int maxX) {
         g.setColor(Color.DARK_GRAY);
         g.setFont(new Font(Font.SERIF, Font.PLAIN, 18));
@@ -131,6 +175,8 @@ public final class MathFigures {
     /**
      * Простейшее сглаживание – полином нулевой степени: все измерения
      * заменяются одним числом, их средним арифметическим.
+     *
+     * @return рисунок усреднения измерений
      */
     public static BufferedImage average() {
         int w = 660;
@@ -176,6 +222,8 @@ public final class MathFigures {
     /**
      * Измерения, аппроксимирующая кривая и отклонения: какую именно сумму
      * квадратов делают наименьшей.
+     *
+     * @return рисунок отклонений измерений от аппроксимации
      */
     public static BufferedImage residuals() {
         int w = 660;
@@ -234,6 +282,9 @@ public final class MathFigures {
      * Условный ход дальности: минимум в траверзе, ветви вверх. На экране ось
      * ординат направлена вниз, поэтому наименьшей дальности отвечает
      * наибольшая координата.
+     *
+     * @param x аргумент эскиза зависимости
+     * @return значение условной модели на эскизе
      */
     private static double model(double x) {
         double u = (x - 330) / 240.0;
@@ -245,6 +296,8 @@ public final class MathFigures {
     /**
      * Как отыскивается минимум: сумма квадратов – парабола по оцениваемому
      * коэффициенту, в её низшей точке производная равна нулю.
+     *
+     * @return рисунок минимума полной ошибки
      */
     public static BufferedImage minimum() {
         int w = 660;
@@ -306,6 +359,8 @@ public final class MathFigures {
     /**
      * Две составляющие ошибки: расхождение полинома с истиной в момент
      * привязки и разброс полинома от опыта к опыту.
+     *
+     * @return рисунок составляющих ошибки
      */
     public static BufferedImage components() {
         int w = 660;
@@ -406,12 +461,24 @@ public final class MathFigures {
         return img;
     }
 
-    /** Условный ход дальности для рисунка составляющих ошибки. */
+    /**
+     * Условный ход дальности для рисунка составляющих ошибки.
+     *
+     * @param x аргумент условной траектории
+     * @return Условный ход дальности для рисунка составляющих ошибки
+     */
     private static double truthAt(double x) {
         double u = (x - 320) / 250.0;
         return 105 + 105 * (1 - u * u) + 34 * u;
     }
 
+    /**
+     * Рисует горизонтальную отметку длиной десять единиц с центром в заданной точке.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     */
     private static void bar(Graphics2D g, double x, double y) {
         g.draw(new Line2D.Double(x - 5, y, x + 5, y));
     }
@@ -421,6 +488,8 @@ public final class MathFigures {
     /**
      * Эскиз к заданию: как обычно выглядит результат исследования.
      * Составляющие ведут себя противоположно, полная ошибка имеет минимум.
+     *
+     * @return эскиз зависимости ошибок для задания
      */
     public static BufferedImage sketch() {
         int w = 660;

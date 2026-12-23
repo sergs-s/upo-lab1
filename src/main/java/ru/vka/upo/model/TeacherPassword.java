@@ -33,6 +33,8 @@ import javax.crypto.spec.PBEKeySpec;
  *
  * Хэш служит и ключом журнала обучающихся (см. {@link Journal}): при смене
  * пароля записи журнала становятся недействительными.
+ *
+ * @author ssv
  */
 public final class TeacherPassword {
 
@@ -47,10 +49,18 @@ public final class TeacherPassword {
     private static final Pattern LINE = Pattern.compile(
             "^\\s*teacher\\.password(\\.hash)?\\s*[=:\\s].*$|^\\s*teacher\\.password(\\.hash)?\\s*$");
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private TeacherPassword() {
     }
 
-    /** Хэш пароля со случайной «солью»: «pbkdf2-sha256$число$соль$хэш». */
+    /**
+     * Хэш пароля со случайной «солью»: «pbkdf2-sha256$число$соль$хэш».
+     *
+     * @param password пароль преподавателя
+     * @return Хэш пароля со случайной «солью»: «pbkdf2-sha256$число$соль$хэш»
+     */
     public static String hash(String password) {
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);
@@ -59,7 +69,13 @@ public final class TeacherPassword {
                 + b64.encodeToString(derive(password, salt, ITERATIONS));
     }
 
-    /** Совпадает ли пароль с хэшем; при испорченном хэше – нет. */
+    /**
+     * Совпадает ли пароль с хэшем; при испорченном хэше – нет.
+     *
+     * @param password пароль преподавателя
+     * @param stored сохранённое представление пароля
+     * @return true при совпадении введённого пароля с сохранённым хешем
+     */
     public static boolean verify(String password, String stored) {
         if (password == null || stored == null) {
             return false;
@@ -81,6 +97,15 @@ public final class TeacherPassword {
         }
     }
 
+    /**
+     * Вырабатывает ключ проверки пароля по параметрам сохранённой записи.
+     *
+     * @param password пароль преподавателя
+     * @param salt соль проверки пароля
+     * @param iterations число итераций выработки ключа
+     * @return производный ключ для проверки пароля с указанными солью и числом итераций
+     * @throws IllegalStateException если среда Java не поддерживает требуемую операцию защиты данных
+     */
     private static byte[] derive(String password, byte[] salt, int iterations) {
         PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, iterations, 256);
         try {
@@ -113,6 +138,7 @@ public final class TeacherPassword {
      * Задаёт новый пароль: в настроечный файл записывается его хэш.
      *
      * @return true, если запись удалась
+     * @param password пароль преподавателя
      */
     public static boolean change(String password) {
         return password != null && !password.trim().isEmpty() && write(hash(password.trim()));
@@ -122,6 +148,9 @@ public final class TeacherPassword {
      * Записывает хэш в настроечный файл вместо строк пароля и прежнего
      * хэша; комментарии и прочие настройки сохраняются как есть. Если
      * файла нет, он создаётся рядом с программой.
+     *
+     * @param hashValue кодированное представление для записи
+     * @return true при успешной записи настроек
      */
     private static boolean write(String hashValue) {
         Path file = Settings.path();
@@ -189,7 +218,11 @@ public final class TeacherPassword {
         }
     }
 
-    /** Новый настроечный файл рядом с программой (русское имя или запасное). */
+    /**
+     * Новый настроечный файл рядом с программой (русское имя или запасное).
+     *
+     * @return Новый настроечный файл рядом с программой (русское имя или запасное)
+     */
     private static Path newFile() {
         try {
             return Paths.get(Settings.FILE_NAME).toAbsolutePath();

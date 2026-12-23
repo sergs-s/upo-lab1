@@ -11,16 +11,34 @@ import javax.swing.*;
 import ru.vka.upo.core.Realization;
 import static ru.vka.upo.ui.IntervalScenario.field;
 
-/** Запускается из IntervalScenario. Для снимков указать -Dzoom.shots=папка. */
+/**
+ * Запускается из IntervalScenario. Для снимков указать -Dzoom.shots=папка.
+ * Получает компоненты уже созданного тестового окна и моделирует события мыши в потоке Swing.
+ *
+ * @author ssv
+ */
 final class ZoomCheck {
     private static int checks;
     private static int charts;
 
+    /**
+     * Прерывает сценарий при нарушении проверяемого условия.
+     *
+     * @param ok true при успешном выполнении проверки
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void check(boolean ok) {
         if (!ok) throw new AssertionError("Масштаб, проверка " + (checks + 1));
         checks++;
     }
 
+    /**
+     * Сохраняет контрольный снимок компонента при включённой записи снимков.
+     *
+     * @param c компонент интерфейса
+     * @param name имя серии снимков
+     * @throws Exception при ошибке подготовки или выполнения сценария ZoomCheck в тестовой среде
+     */
     private static void shot(Component c, String name) throws Exception {
         BufferedImage image = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
@@ -30,6 +48,15 @@ final class ZoomCheck {
         if (!dir.isEmpty() && name != null) ImageIO.write(image, "png", new File(dir, name + ".png"));
     }
 
+    /**
+     * Передаёт графику событие колеса и сверяет признак его обработки.
+     *
+     * @param p компонент интерфейса
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param n число делений колеса с учётом направления
+     * @param used ожидаемый признак обработки события
+     */
     private static void wheel(Component p, int x, int y, double n, boolean used) {
         MouseWheelEvent e = new MouseWheelEvent(p, MouseWheelEvent.MOUSE_WHEEL,
                 System.currentTimeMillis(), 0, x, y, x, y, 0, false,
@@ -38,6 +65,15 @@ final class ZoomCheck {
         check(e.isConsumed() == used);
     }
 
+    /**
+     * Воспроизводит нажатие, перетаскивание поля и отпускание указателя.
+     *
+     * @param p панель масштабируемого графика
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param dx горизонтальное перемещение в пикселях
+     * @param dy вертикальное перемещение в пикселях
+     */
     private static void drag(ZoomPanel p, int x, int y, int dx, int dy) {
         long now = System.currentTimeMillis();
         p.dispatchEvent(new MouseEvent(p, MouseEvent.MOUSE_PRESSED, now, MouseEvent.BUTTON1_DOWN_MASK,
@@ -48,10 +84,22 @@ final class ZoomCheck {
                 x + dx, y + dy, 1, false, MouseEvent.BUTTON1));
     }
 
+    /**
+     * Фиксирует независимые состояния обеих осей для сравнения после действия.
+     *
+     * @param p панель масштабируемого графика
+     * @return начала и протяжённости видимых интервалов X и Y в долях полного обзора
+     */
     private static double[] view(ZoomPanel p) {
         return new double[]{p.horizontal.start, p.horizontal.span, p.vertical.start, p.vertical.span};
     }
 
+    /**
+     * Проверяет независимое увеличение осей, перемещение, ограничения и сброс.
+     *
+     * @param p панель масштабируемого графика
+     * @throws Exception при ошибке подготовки или выполнения сценария ZoomCheck в тестовой среде
+     */
     private static void exercise(ZoomPanel p) throws Exception {
         shot(p, null);
         Rectangle r = p.plot;
@@ -116,10 +164,24 @@ final class ZoomCheck {
         drag(p, a, b, 5, 3);
     }
 
+    /**
+     * Переводит значение в координату рисунка с учётом выбранного вида шкалы.
+     *
+     * @param axis видимый диапазон проверяемой оси
+     * @param v значение на оси, положительное при логарифмической шкале
+     * @param log true для логарифмической шкалы
+     * @return положение значения на шкале для проверки неподвижности точки при увеличении
+     */
     private static double pixel(ZoomPanel.Axis axis, double v, boolean log) {
         return ((log ? Math.log10(v) / 2 : (v - 1) / 99) - axis.start) / axis.span;
     }
 
+    /**
+     * Считывает ячейки в порядке их отображения для последующего сравнения.
+     *
+     * @param t таблица, для которой оформляется ячейка
+     * @return представление содержимого таблицы для обнаружения изменений при масштабировании
+     */
     private static String tableText(JTable t) {
         StringBuilder s = new StringBuilder().append(t.getSelectedRow());
         for (int i = 0; i < t.getRowCount(); i++)
@@ -127,6 +189,14 @@ final class ZoomCheck {
         return s.toString();
     }
 
+    /**
+     * Проверяет масштабирование графиков результатов с сохранением таблицы и реализации шума.
+     *
+     * @param f главное окно проверяемого сеанса
+     * @param results панель результатов расчёта
+     * @param table таблица результатов
+     * @throws Exception при ошибке подготовки или выполнения сценария ZoomCheck в тестовой среде
+     */
     static void results(MainFrame f, Object results, JTable table) throws Exception {
         FitView fit = (FitView) field(results, "fit");
         ErrorView errors = (ErrorView) field(results, "errors");
@@ -239,6 +309,13 @@ final class ZoomCheck {
         table.setRowSelectionInterval(0, 0);
     }
 
+    /**
+     * Проверяет график исследования при переключении шкал и экспорте.
+     *
+     * @param c график исследуемой зависимости
+     * @param name имя серии снимков
+     * @throws Exception при ошибке подготовки или выполнения сценария ZoomCheck в тестовой среде
+     */
     static void chart(ChartView c, String name) throws Exception {
         if (c.getWidth() == 0) c.setSize(520, 300);
         boolean original = c.isLogY();
@@ -255,10 +332,22 @@ final class ZoomCheck {
         c.setLogY(original);
     }
 
+    /**
+     * Получает экспорт графика фиксированного размера независимо от экранного увеличения.
+     *
+     * @param c график исследуемой зависимости
+     * @return пиксели экспортированного графика размером 760 на 420 для точного сравнения
+     */
     private static int[] pixels(ChartView c) {
         return c.image(760, 420).getRGB(0, 0, 760, 420, null, 0, 760);
     }
 
+    /**
+     * Проверяет управление графиками в сводке преподавателя.
+     *
+     * @param container контейнер для поиска графиков
+     * @throws Exception при ошибке подготовки или выполнения сценария ZoomCheck в тестовой среде
+     */
     static void summary(Container container) throws Exception {
         for (Component child : container.getComponents()) {
             if (child instanceof ChartView) chart((ChartView) child, "summary" + ++charts);

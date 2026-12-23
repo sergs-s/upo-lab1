@@ -39,6 +39,8 @@ import ru.vka.upo.report.Report;
  * После построения программа сверяет занесённое со своим расчётом и
  * подсвечивает выпадающие точки, но правильных значений не показывает:
  * обучающийся должен сам вернуться к расчёту и проверить, что переписал.
+ *
+ * @author ssv
  */
 public class NotebookPanel extends javax.swing.JPanel {
 
@@ -65,6 +67,11 @@ public class NotebookPanel extends javax.swing.JPanel {
     private final Model model = new Model();
     private JTable table;
 
+    /**
+     * Связывает редактор тетради, модель строк и график текущего пункта.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     public NotebookPanel(MainFrame owner) {
         this.owner = owner;
         // модель таблицы статическая, до полей панели ей не дотянуться:
@@ -75,6 +82,11 @@ public class NotebookPanel extends javax.swing.JPanel {
         customize();
     }
 
+    /**
+     * Собирает содержимое формы и доступные команды перехода в одну страницу.
+     *
+     * @return контейнер страницы «Рабочая тетрадь» с отдельной навигационной панелью
+     */
     javax.swing.JPanel screen() {
         JPanel screen = ScreenLayout.page(this, btnBack, null);
         // После переноса стрелки собираем рабочие области из компонентов формы.
@@ -133,10 +145,18 @@ public class NotebookPanel extends javax.swing.JPanel {
         return screen;
     }
 
+    /**
+     * Настраивает компоненты и поведение формы после инициализации редактором NetBeans.
+     */
     private void customize() {
         cmbItem.setModel(new DefaultComboBoxModel<Object>(Notebook.Item.values()));
 
         table = new JTable(model) {
+            /**
+             * Определяет, должна ли страница занимать всю доступную ширину.
+             *
+             * @return true при согласовании ширины с видимой областью
+             */
             @Override public boolean getScrollableTracksViewportWidth() {
                 return getParent() != null && getParent().getWidth() >= getMinimumSize().width;
             }
@@ -147,6 +167,11 @@ public class NotebookPanel extends javax.swing.JPanel {
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(
                 new javax.swing.event.ListSelectionListener() {
+            /**
+             * Обновляет связанные иллюстрации при смене выделенной строки.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void valueChanged(javax.swing.event.ListSelectionEvent e) {
                 if (!e.getValueIsAdjusting()) {
@@ -171,28 +196,50 @@ public class NotebookPanel extends javax.swing.JPanel {
         showItem();
     }
 
+    /**
+     * Читает выбор пункта из раскрывающегося списка.
+     *
+     * @return текущий пункт или первый пункт при отсутствии выбора
+     */
     private Notebook.Item item() {
         Object sel = cmbItem.getSelectedItem();
         return sel instanceof Notebook.Item ? (Notebook.Item) sel : Notebook.Item.A;
     }
 
+    /**
+     * Связывает текущий выбор формы с данными рабочей тетради.
+     *
+     * @return страница тетради для текущего пункта
+     */
     private Notebook.Page page() {
         return owner.getNotebook().page(item());
     }
 
-    /** Измеряемые параметры по исходным данным, действующим в программе. */
+    /**
+     * Измеряемые параметры по исходным данным, действующим в программе.
+     *
+     * @return состав измерений текущего опыта, при отсутствии выбора используется дальность
+     */
     private InputData.Measured measured() {
         InputData d = owner.getInputData();
         return d == null || d.getMeasured() == null
                 ? InputData.Measured.RANGE : d.getMeasured();
     }
 
-    /** Величины, ошибки которых выписываются в тетрадь. */
+    /**
+     * Величины, ошибки которых выписываются в тетрадь.
+     *
+     * @return Величины, ошибки которых выписываются в тетрадь
+     */
     private List<Notebook.Quantity> quantities() {
         return Notebook.Quantity.of(measured());
     }
 
-    /** Величина, ошибки которой показаны на графике. */
+    /**
+     * Величина, ошибки которой показаны на графике.
+     *
+     * @return Величина, ошибки которой показаны на графике
+     */
     private Notebook.Quantity shown() {
         List<Notebook.Quantity> q = quantities();
         if (q.size() == 1) {
@@ -310,6 +357,10 @@ public class NotebookPanel extends javax.swing.JPanel {
     /**
      * Сверка занесённых чисел с расчётом. Возвращает число подозрительных
      * строк; какое значение верное, обучающемуся не сообщается.
+     *
+     * @param it исследуемый пункт задания
+     * @param p страница тетради
+     * @return число замечаний при сверке введённых данных
      */
     private int check(Notebook.Item it, Notebook.Page p) {
         InputData base = owner.getInputData();
@@ -360,6 +411,14 @@ public class NotebookPanel extends javax.swing.JPanel {
         return bad;
     }
 
+    /**
+     * Сравнивает введённое число с расчётным относительно модуля эталона. Для малых величин допускает
+     * большее округление.
+     *
+     * @param entered введённое значение
+     * @param computed эталонное значение для сверки
+     * @return true при попадании в допуск или при неопределённом эталоне NaN
+     */
     private static boolean close(double entered, double computed) {
         if (Double.isNaN(computed)) {
             return true;
@@ -371,11 +430,21 @@ public class NotebookPanel extends javax.swing.JPanel {
         return Math.abs(entered - computed) / scale <= tol;
     }
 
+    /**
+     * Сохраняет редактирование и переключает таблицу на выбранный пункт.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void cmbItemActionPerformed(java.awt.event.ActionEvent evt) {
         store();
         showItem();
     }
 
+    /**
+     * Проверяет заполнение таблицы и строит график по введённым числам.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnPlotActionPerformed(java.awt.event.ActionEvent evt) {
         plot();
     }
@@ -384,6 +453,8 @@ public class NotebookPanel extends javax.swing.JPanel {
      * Переключение масштаба оси ошибок. По умолчанию масштаб
      * логарифмический: динамическая ошибка меняется на несколько порядков,
      * и в линейном масштабе её ход у малых значений неразличим.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
      */
     private void btnScaleActionPerformed(java.awt.event.ActionEvent evt) {
         logY = !btnScale.isSelected();
@@ -398,6 +469,8 @@ public class NotebookPanel extends javax.swing.JPanel {
      * Кнопка видна только при измерении обоих параметров: величины с разными
      * единицами на одном поле не совмещаются, поэтому показывается одна
      * из них. Если график уже можно строить, он перестраивается сразу.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
      */
     private void btnQuantityActionPerformed(java.awt.event.ActionEvent evt) {
         showSpeed = btnQuantity.isSelected();
@@ -412,6 +485,11 @@ public class NotebookPanel extends javax.swing.JPanel {
      * страницы и возвращает кривую полной ошибки.
      *
      * @param marks подсвечивать ли строки, выпадающие из расчёта
+     * @param c график исследуемой зависимости
+     * @param it исследуемый пункт задания
+     * @param p страница тетради
+     * @param q исследуемая величина, дальность или скорость
+     * @return ряд полной ошибки после добавления трёх кривых на график
      */
     private ChartView.Series fill(ChartView c, Notebook.Item it, Notebook.Page p,
             Notebook.Quantity q, boolean marks) {
@@ -434,6 +512,11 @@ public class NotebookPanel extends javax.swing.JPanel {
         return st;
     }
 
+    /**
+     * Запрашивает очистку чисел текущего пункта исследования.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnClearActionPerformed(java.awt.event.ActionEvent evt) {
         for (Notebook.Line l : page().getLines()) {
             l.clearNumbers();
@@ -447,19 +530,39 @@ public class NotebookPanel extends javax.swing.JPanel {
         owner.saveJournal();
     }
 
+    /**
+     * Сохраняет текущую страницу и возвращает пользователя к таблице результатов.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
         store();
         owner.showCard(MainFrame.CARD_RESULT);
     }
 
+    /**
+     * Открывает сведения из теории.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnHelpActionPerformed(java.awt.event.ActionEvent evt) {
         HelpFrame.show(this);
     }
 
+    /**
+     * Открывает задание на лабораторную работу.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnTaskActionPerformed(java.awt.event.ActionEvent evt) {
         TaskFrame.show(this);
     }
 
+    /**
+     * Запускает сохранение отчёта с таблицами, графиками и выводами.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnReportActionPerformed(java.awt.event.ActionEvent evt) {
         store();
         Notebook nb = owner.getNotebook();
@@ -501,6 +604,9 @@ public class NotebookPanel extends javax.swing.JPanel {
      * Изображения графиков заданной величины по всем заполненным пунктам –
      * для отчёта. Если ошибки этой величины при текущих измеряемых
      * параметрах не выписываются, возвращается пустой набор.
+     *
+     * @param q исследуемая величина, дальность или скорость
+     * @return изображения графиков по пунктам исследования
      */
     private Map<Notebook.Item, BufferedImage> charts(Notebook.Quantity q) {
         Map<Notebook.Item, BufferedImage> out = new EnumMap<>(Notebook.Item.class);
@@ -523,16 +629,37 @@ public class NotebookPanel extends javax.swing.JPanel {
         return out;
     }
 
-    /** График текущего пункта – для отчёта. */
+    /**
+     * График текущего пункта – для отчёта.
+     *
+     * @return График текущего пункта – для отчёта
+     */
     public ChartView getChart() {
         return chart;
     }
 
-    /** Подсветка выпадающих строк. */
+    /**
+     * Подсветка выпадающих строк.
+     * Swing повторно использует один компонент для разных ячеек. Оформление выбирается при каждом
+     * запросе.
+     *
+     * @author ssv
+     */
     private class Renderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;
 
+        /**
+         * Настраивает компонент визуализации для очередной ячейки.
+         *
+         * @param t таблица, запросившая оформление
+         * @param value отображаемое содержимое ячейки
+         * @param selected true для выделенной ячейки
+         * @param focus true при наличии фокуса в ячейке
+         * @param row индекс строки таблицы с нуля
+         * @param column индекс столбца таблицы с нуля
+         * @return компонент, подготовленный для вывода значения с учётом выделения и фокуса
+         */
         @Override
         public Component getTableCellRendererComponent(JTable t, Object value,
                 boolean selected, boolean focus, int row, int column) {
@@ -559,6 +686,8 @@ public class NotebookPanel extends javax.swing.JPanel {
      * выписываемую величину (ERD, ERS, ER и/или EVD, EVS, EV). Там, где
      * ошибка скорости не определена (m = 0), в ячейке стоит «–» и вписать
      * туда ничего нельзя.
+     *
+     * @author ssv
      */
     private static class Model extends AbstractTableModel {
 
@@ -574,10 +703,22 @@ public class NotebookPanel extends javax.swing.JPanel {
         /** Главное окно: у него спрашивается текущий режим обработки. */
         private MainFrame owner;
 
+        /**
+         * Связывает модель таблицы с панелью для уведомления о правках.
+         *
+         * @param owner окно, управляющее показом формы
+         */
         void setOwner(MainFrame owner) {
             this.owner = owner;
         }
 
+        /**
+         * Переключает данные таблицы на выбранный пункт и перестраивает столбцы величин.
+         *
+         * @param item пункт исследования тетради
+         * @param page отображаемая страница тетради
+         * @param quantities величины в порядке групп столбцов
+         */
         void setPage(Notebook.Item item, Notebook.Page page,
                 List<Notebook.Quantity> quantities) {
             this.item = item;
@@ -586,33 +727,66 @@ public class NotebookPanel extends javax.swing.JPanel {
             fireTableStructureChanged();
         }
 
+        /**
+         * Проверяет наличие страницы и допустимость индекса перед обращением к списку.
+         *
+         * @param i индекс с нуля
+         * @return строка страницы или null при отсутствии страницы либо выходе за её границы
+         */
         Notebook.Line line(int i) {
             return page == null || i < 0 || i >= page.getLines().size()
                     ? null : page.getLines().get(i);
         }
 
-        /** Величина, к которой относится столбец c (c ≥ 1). */
+        /**
+         * Величина, к которой относится столбец c (c ≥ 1).
+         *
+         * @param c индекс столбца с нуля
+         * @return Величина, к которой относится столбец c (c ≥ 1)
+         */
         private Notebook.Quantity quantity(int c) {
             return quantities.get((c - 1) / 3);
         }
 
-        /** Определена ли в строке ошибка величины столбца c. */
+        /**
+         * Определена ли в строке ошибка величины столбца c.
+         *
+         * @param l проверяемая строка тетради
+         * @param c индекс столбца с нуля
+         * @return true для определённой в этом режиме ошибки
+         */
         private boolean defined(Notebook.Line l, int c) {
             int chosen = owner == null ? 2 : owner.getNotebook().getChosenDegree();
             return quantity(c).isDefined(l.degree(item, chosen),
                     owner == null ? InputData.Measured.RANGE : owner.getInputData().getMeasured());
         }
 
+        /**
+         * Определяет число строк, доступных компоненту JTable.
+         *
+         * @return число строк модели таблицы
+         */
         @Override
         public int getRowCount() {
             return page == null ? 0 : page.getLines().size();
         }
 
+        /**
+         * Определяет число столбцов для текущего представления данных.
+         *
+         * @return число столбцов модели таблицы
+         */
         @Override
         public int getColumnCount() {
             return 1 + 3 * quantities.size();
         }
 
+        /**
+         * Выбирает заголовок для указанной позиции в текущей модели.
+         *
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return подпись столбца таблицы
+         */
         @Override
         public String getColumnName(int c) {
             if (c == 0) {
@@ -628,12 +802,26 @@ public class NotebookPanel extends javax.swing.JPanel {
             return name + ", " + q.getUnit();
         }
 
+        /**
+         * Проверяет возможность изменения ячейки пользователем.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return true для параметра строки и доступных в данном режиме величин
+         */
         @Override
         public boolean isCellEditable(int r, int c) {
             Notebook.Line l = line(r);
             return c == 0 || l == null || defined(l, c);
         }
 
+        /**
+         * Сопоставляет индексы Swing с полями строки и готовит значение для вывода.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return текст числа либо пустая строка при отсутствии значения
+         */
         @Override
         public Object getValueAt(int r, int c) {
             Notebook.Line l = line(r);
@@ -654,6 +842,13 @@ public class NotebookPanel extends javax.swing.JPanel {
             }
         }
 
+        /**
+         * Разбирает введённое число, обновляет строку тетради и уведомляет таблицу.
+         *
+         * @param value введённое число или текст, пустое значение очищает ячейку
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         */
         @Override
         public void setValueAt(Object value, int r, int c) {
             Notebook.Line l = line(r);
@@ -690,6 +885,12 @@ public class NotebookPanel extends javax.swing.JPanel {
             }
         }
 
+        /**
+         * Удаляет пробелы, принимает десятичную запятую и отклоняет неконечные числа.
+         *
+         * @param value содержимое ячейки, null для пустого значения
+         * @return число из ячейки или null при пустом либо недопустимом вводе
+         */
         private static Double parse(Object value) {
             if (value == null) {
                 return null;
@@ -706,6 +907,12 @@ public class NotebookPanel extends javax.swing.JPanel {
             }
         }
 
+        /**
+         * Форматирует значение только для показа в таблице, сохраняя точность исходного числа.
+         *
+         * @param v число или null при отсутствии значения
+         * @return отображение числа с ограниченной точностью без округления хранимого значения
+         */
         private static String text(Double v) {
             if (v == null) {
                 return "";
@@ -716,15 +923,30 @@ public class NotebookPanel extends javax.swing.JPanel {
             return String.valueOf(v);
         }
 
+        /**
+         * Форматирует значение только для показа в таблице, сохраняя точность исходного числа.
+         *
+         * @param v числовое значение для преобразования
+         * @return отображение числа с ограниченной точностью без округления хранимого значения
+         */
         private static String text(double v) {
             return text(Double.valueOf(v));
         }
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * Создаёт компоненты формы «Рабочая тетрадь», задаёт компоновку и подключает события.
+     * Анонимные слушатели передают событие соответствующим обработчикам формы.
+     * {@link #cmbItemActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnClearActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnPlotActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnScaleActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnQuantityActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnBackActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnHelpActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnTaskActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnReportActionPerformed(java.awt.event.ActionEvent)}.
+     * Код внутри защищённого блока заново формируется редактором NetBeans.
      */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

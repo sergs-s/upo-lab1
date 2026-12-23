@@ -22,6 +22,9 @@ import ru.vka.upo.core.Realization;
  * она есть и без всякого шума. Разброс полинома от опыта к опыту при том же
  * шуме – составляющая случайная; её видно, если несколько раз сменить
  * реализацию шума.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class FitView extends ZoomPanel {
 
@@ -36,11 +39,19 @@ public class FitView extends ZoomPanel {
     /** Показывается ход радиальной скорости, а не дальности. */
     private boolean speed;
 
+    /**
+     * Подготавливает график измерений и полинома до выбора строки.
+     */
     public FitView() {
         setBackground(BG);
         setPreferredSize(new Dimension(460, 300));
     }
 
+    /**
+     * Показывает измерения и аппроксимацию дальности.
+     *
+     * @param r реализация наблюдений, null при отсутствии данных
+     */
     public void show(Realization r) {
         show(r, false);
     }
@@ -48,6 +59,9 @@ public class FitView extends ZoomPanel {
     /**
      * Показывает реализацию: ход дальности или, при {@code speed}, ход
      * радиальной скорости с её измерениями и оценкой.
+     *
+     * @param r реализация наблюдений, null при отсутствии данных
+     * @param speed true для радиальной скорости, false для дальности
      */
     public void show(Realization r, boolean speed) {
         this.realization = r;
@@ -57,6 +71,11 @@ public class FitView extends ZoomPanel {
         else repaint();
     }
 
+    /**
+     * Рисует наблюдения и аппроксимирующий полином в границах компонента.
+     *
+     * @param g0 исходный графический контекст компонента
+     */
     @Override
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
@@ -199,10 +218,30 @@ public class FitView extends ZoomPanel {
         g.dispose();
     }
 
+    /**
+     * Проецирует момент наблюдения на горизонтальную шкалу.
+     *
+     * @param t момент времени от начала измерений, с
+     * @param t0 левый предел времени, с
+     * @param t1 правый предел времени, с
+     * @param left левая граница в пикселях
+     * @param right правая граница в пикселях
+     * @return горизонтальная координата на графике в пикселях
+     */
     private static double xOf(double t, double t0, double t1, int left, int right) {
         return left + (right - left) * (t - t0) / (t1 - t0);
     }
 
+    /**
+     * Переводит значение по вертикальной шкале с инверсией экранного направления.
+     *
+     * @param v числовое значение для преобразования
+     * @param lo нижняя граница диапазона
+     * @param hi верхняя граница диапазона
+     * @param top верхняя граница в пикселях
+     * @param bottom нижняя граница в пикселях
+     * @return вертикальная координата в пикселях с отсчётом вниз
+     */
     private static double yOf(double v, double lo, double hi, int top, int bottom) {
         return bottom - (bottom - top) * (v - lo) / (hi - lo);
     }

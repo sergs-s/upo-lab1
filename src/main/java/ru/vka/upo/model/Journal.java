@@ -61,6 +61,8 @@ import javax.crypto.spec.SecretKeySpec;
  * запрещает новый вход под тем же именем до успешного чтения файла.
  * Ошибки записи возвращаются признаком неуспеха. Удаляются только файлы записей:
  * саму папку и посторонние файлы в ней журнал не трогает.
+ *
+ * @author ssv
  */
 public final class Journal {
 
@@ -87,6 +89,8 @@ public final class Journal {
     private final byte[] macKey;
 
     /**
+     * Связывает журнал с каталогом и подготавливает ключи для проверки записей.
+     *
      * @param folder   папка журнала (создаётся при первой записи)
      * @param password пароль преподавателя, из которого получается ключ
      */
@@ -103,6 +107,8 @@ public final class Journal {
      * преподавателя (его хэша); null, если журнал отключён настройкой
      * test.journal или пароль преподавателя не задан – без него оценку
      * защитить нечем.
+     *
+     * @return журнал программы или null при отключённом режиме
      */
     public static Journal standard() {
         String secret = Settings.teacherSecret();
@@ -119,6 +125,8 @@ public final class Journal {
      * оказаться непредставимым в кодировке имён файлов системы. Тогда
      * ищется уже существующая папка с записями журнала просмотром текущего
      * каталога, а если её нет – берётся запасное имя латиницей.
+     *
+     * @return путь к стандартному каталогу записей
      */
     public static Path defaultFolder() {
         Path here = Paths.get("").toAbsolutePath();
@@ -143,6 +151,12 @@ public final class Journal {
         return ascii;
     }
 
+    /**
+     * Ищет файлы с именами записей журнала без чтения их содержимого.
+     *
+     * @param dir каталог для файлов операции
+     * @return true, если обнаружены файлы записей обучающихся
+     */
     private static boolean hasRecords(Path dir) {
         try (DirectoryStream<Path> files = Files.newDirectoryStream(dir)) {
             for (Path f : files) {
@@ -156,6 +170,11 @@ public final class Journal {
         return false;
     }
 
+    /**
+     * Возвращает каталог файлов обучающихся.
+     *
+     * @return каталог файлов обучающихся
+     */
     public Path getFolder() {
         return folder;
     }
@@ -166,11 +185,21 @@ public final class Journal {
      * Ключ обучающегося: фамилия с инициалами и группа без учёта регистра,
      * без пробелов по краям, с одним пробелом внутри вместо нескольких,
      * «ё» считается «е». Номер по списку в ключ не входит.
+     *
+     * @param name фамилия и инициалы
+     * @param group учебная группа
+     * @return нормализованный ключ обучающегося по фамилии и группе
      */
     public static String key(String name, String group) {
         return normalize(name) + "|" + normalize(group);
     }
 
+    /**
+     * Приводит компоненты ключа обучающегося к общей форме перед поиском файла.
+     *
+     * @param s исходная строка
+     * @return ключ сравнения без различий регистра и букв е и ё, для null пустая строка
+     */
     private static String normalize(String s) {
         if (s == null) {
             return "";
@@ -183,7 +212,12 @@ public final class Journal {
         return n.replaceAll("\\s+", " ");
     }
 
-    /** Файл записи обучающегося с заданным ключом. */
+    /**
+     * Файл записи обучающегося с заданным ключом.
+     *
+     * @param key ключ свойства
+     * @return Файл записи обучающегося с заданным ключом
+     */
     public Path fileFor(String key) {
         return folder.resolve(hex(sha256(key.getBytes(StandardCharsets.UTF_8))) + ".properties");
     }
@@ -193,6 +227,10 @@ public final class Journal {
     /**
      * Запись обучающегося или null, если её нет. Недействительная запись
      * удаляется и считается отсутствующей.
+     *
+     * @param name фамилия и инициалы
+     * @param group учебная группа
+     * @return доступная запись либо null, если получить её не удалось
      */
     public JournalRecord load(String name, String group) {
         try {
@@ -202,16 +240,38 @@ public final class Journal {
         }
     }
 
-    /** При входе нельзя принять временную недоступность за отсутствие записи. */
+    /**
+     * При входе нельзя принять временную недоступность за отсутствие записи.
+     *
+     * @param name фамилия и инициалы
+     * @param group учебная группа
+     * @return запись для восстановления сеанса или null, если действующей записи нет
+     * @throws IOException при недоступности данных журнала или нарушении ограничений чтения
+     */
     public JournalRecord loadForLogin(String name, String group) throws IOException {
         String key = key(name, group);
         return read(fileFor(key));
     }
 
+    /**
+     * Читает запись, разрешая удалить файл при подтверждённом повреждении.
+     *
+     * @param file путь к файлу
+     * @return запись после проверки либо null при отсутствии или отбраковке файла
+     * @throws IOException при недоступности данных журнала или нарушении ограничений чтения
+     */
     private JournalRecord read(Path file) throws IOException {
         return read(file, true);
     }
 
+    /**
+     * Проверяет формат и подлинность записи до передачи данных форме входа.
+     *
+     * @param file путь к файлу
+     * @param removeInvalid true разрешает удалять подтверждённо повреждённые записи
+     * @return запись после проверки либо null при отсутствии или отбраковке файла
+     * @throws IOException при недоступности данных журнала или нарушении ограничений чтения
+     */
     private JournalRecord read(Path file, boolean removeInvalid) throws IOException {
         if (Files.notExists(file)) {
             return null;
@@ -252,6 +312,12 @@ public final class Journal {
         return r;
     }
 
+    /**
+     * Проверяет согласованность дат, параметров измерений и сведений из файла.
+     *
+     * @param r запись журнала для текущего обучающегося
+     * @return true, если поля восстановленной записи допустимы
+     */
     private static boolean valid(JournalRecord r) {
         InputData d = r.getData();
         return r.getCreated() > 0 && r.getModified() >= r.getCreated() - DAY
@@ -262,12 +328,27 @@ public final class Journal {
                 && d.getAnchor() >= 1 && d.getAnchor() <= 999;
     }
 
-    /** Строгое декодирование UTF-8: испорченный текст – недействительная запись. */
+    /**
+     * Строгое декодирование UTF-8: испорченный текст – недействительная запись.
+     *
+     * @param bytes содержимое файла записи
+     * @return текст записи после проверки кодировки
+     * @throws java.nio.charset.CharacterCodingException если байты нельзя декодировать в используемой
+     *     кодировке
+     */
     private static String decode(byte[] bytes) throws java.nio.charset.CharacterCodingException {
         return StandardCharsets.UTF_8.newDecoder()
                 .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
     }
 
+    /**
+     * Ограничивает объём данных, принимаемых от файла журнала.
+     *
+     * @param in открытый поток данных
+     * @param limit максимально допустимое число байтов
+     * @return байты потока до конца с контролем предельного объёма
+     * @throws IOException при недоступности данных журнала или нарушении ограничений чтения
+     */
     private static byte[] readAll(InputStream in, int limit) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
@@ -284,6 +365,8 @@ public final class Journal {
     /**
      * Все действительные записи журнала. Недействительные при этом
      * удаляются. Если папки нет или она недоступна – пустой список.
+     *
+     * @return список прочитанных записей без посторонних файлов
      */
     public List<JournalRecord> list() {
         List<JournalRecord> out = new ArrayList<JournalRecord>();
@@ -300,7 +383,11 @@ public final class Journal {
         return out;
     }
 
-    /** Файлы записей журнала в папке (только они, посторонние не берутся). */
+    /**
+     * Файлы записей журнала в папке (только они, посторонние не берутся).
+     *
+     * @return Файлы записей журнала в папке (только они, посторонние не берутся)
+     */
     private List<Path> files() {
         List<Path> out = new ArrayList<Path>();
         if (!Files.isDirectory(folder)) {
@@ -328,7 +415,12 @@ public final class Journal {
         return purge(System.currentTimeMillis());
     }
 
-    /** То же для заданного текущего времени (для проверочных программ). */
+    /**
+     * То же для заданного текущего времени (для проверочных программ).
+     *
+     * @param now текущее время в миллисекундах от начала эпохи Unix
+     * @return число удалённых просроченных и отбракованных записей
+     */
     public int purge(long now) {
         int removed = 0;
         for (Path f : files()) {
@@ -351,7 +443,12 @@ public final class Journal {
 
     // ------------------------------------------------------------ запись
 
-    /** До выдачи результата читаем записанный файл с обычной проверкой подлинности. */
+    /**
+     * До выдачи результата читаем записанный файл с обычной проверкой подлинности.
+     *
+     * @param r запись журнала для текущего обучающегося
+     * @return true после успешной записи результата
+     */
     public boolean saveScore(JournalRecord r) {
         if (r.getScore() == null || !save(r)) {
             return false;
@@ -369,6 +466,7 @@ public final class Journal {
      * Записывает запись в журнал (создаёт папку, если её нет).
      *
      * @return true, если запись удалась
+     * @param r запись журнала для текущего обучающегося
      */
     public boolean save(JournalRecord r) {
         Path tmp = null;
@@ -420,6 +518,10 @@ public final class Journal {
     /**
      * Текст записи: строки по алфавиту ключей, в UTF-8 без экранирования
      * русских букв – файл можно прочитать глазами.
+     *
+     * @param p свойства записи журнала
+     * @param r запись журнала для текущего обучающегося
+     * @return текстовое представление записи для файла журнала
      */
     private static String format(Properties p, JournalRecord r) {
         StringBuilder sb = new StringBuilder();
@@ -439,7 +541,13 @@ public final class Journal {
         return sb.toString();
     }
 
-    /** Экранирование по правилам формата properties, кроме букв не латиницы. */
+    /**
+     * Экранирование по правилам формата properties, кроме букв не латиницы.
+     *
+     * @param s исходная строка
+     * @param key true при экранировании ключа свойства, false для значения
+     * @return текст для безопасной вставки в разметку сообщения
+     */
     private static String escape(String s, boolean key) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
@@ -467,7 +575,12 @@ public final class Journal {
         return sb.toString();
     }
 
-    /** Удаляет запись обучающегося. */
+    /**
+     * Удаляет запись обучающегося.
+     *
+     * @param r запись журнала для текущего обучающегося
+     * @return true, если операция удаления завершилась успешно
+     */
     public synchronized boolean delete(JournalRecord r) {
         Path file = fileFor(r.key());
         return Files.isRegularFile(file) && deleteQuietly(file);
@@ -488,6 +601,12 @@ public final class Journal {
         return n;
     }
 
+    /**
+     * Пытается удалить один файл без показа сообщения об ошибке.
+     *
+     * @param f путь к удаляемому файлу
+     * @return true, если файл существовал и был удалён, false также при ошибке
+     */
     private static boolean deleteQuietly(Path f) {
         try {
             return Files.deleteIfExists(f);
@@ -498,7 +617,14 @@ public final class Journal {
 
     // ---------------------------------------------------- защита оценки
 
-    /** Шифрует блок «оценка, ключ, время создания» и добавляет проверочный код. */
+    /**
+     * Шифрует блок «оценка, ключ, время создания» и добавляет проверочный код.
+     *
+     * @param p свойства записи журнала
+     * @param r запись журнала для текущего обучающегося
+     * @param key ключ свойства
+     * @throws GeneralSecurityException если недоступен требуемый алгоритм или не принят ключ записи
+     */
     private void seal(Properties p, JournalRecord r, String key) throws GeneralSecurityException {
         String block = (r.getScore() == null ? "-" : String.valueOf(r.getScore()))
                 + "\n" + key + "\n" + r.getCreated();
@@ -515,6 +641,12 @@ public final class Journal {
     /**
      * Проверяет проверочный код, расшифровывает блок оценки и сверяет ключ
      * и время создания с открытыми полями записи; при успехе заносит оценку.
+     *
+     * @param p свойства записи журнала
+     * @param r запись журнала для текущего обучающегося
+     * @param key ключ свойства
+     * @return true при успешной проверке подлинности
+     * @throws GeneralSecurityException если недоступен требуемый алгоритм или не принят ключ записи
      */
     private boolean unseal(Properties p, JournalRecord r, String key)
             throws GeneralSecurityException {
@@ -549,6 +681,14 @@ public final class Journal {
         return true;
     }
 
+    /**
+     * Вычисляет контрольный код записи с ключом журнала.
+     *
+     * @param data содержимое для вычисления контрольного значения
+     * @param key ключ свойства
+     * @return код аутентификации содержимого записи
+     * @throws GeneralSecurityException если недоступен требуемый алгоритм или не принят ключ записи
+     */
     private byte[] mac(byte[] data, String key) throws GeneralSecurityException {
         Mac m = Mac.getInstance("HmacSHA256");
         m.init(new SecretKeySpec(macKey, "HmacSHA256"));
@@ -559,6 +699,13 @@ public final class Journal {
 
     // ------------------------------------------------------------ прочее
 
+    /**
+     * Вычисляет хеш переданных байтов алгоритмом SHA-256.
+     *
+     * @param data содержимое для вычисления контрольного значения
+     * @return массив байтов хеша SHA-256
+     * @throws IllegalStateException если среда Java не поддерживает требуемую операцию защиты данных
+     */
     private static byte[] sha256(byte[] data) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(data);
@@ -567,16 +714,36 @@ public final class Journal {
         }
     }
 
+    /**
+     * Объединяет части материала ключа, сохраняя порядок аргументов.
+     *
+     * @param a первая часть данных
+     * @param b присоединяемая часть данных
+     * @return массив байтов обеих частей в порядке аргументов
+     */
     private static byte[] concat(byte[] a, String b) {
         return concat(a, b.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Объединяет части материала ключа, сохраняя порядок аргументов.
+     *
+     * @param a первая часть данных
+     * @param b присоединяемая часть данных
+     * @return массив байтов обеих частей в порядке аргументов
+     */
     private static byte[] concat(byte[] a, byte[] b) {
         byte[] out = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, out, a.length, b.length);
         return out;
     }
 
+    /**
+     * Кодирует данные для представления в текстовой строке.
+     *
+     * @param b байты для преобразования
+     * @return шестнадцатеричная запись байтов
+     */
     private static String hex(byte[] b) {
         StringBuilder sb = new StringBuilder();
         for (byte x : b) {

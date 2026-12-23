@@ -63,6 +63,8 @@ package ru.vka.upo.math;
  * (тогда коэффициенты обязаны получиться теми же с точностью до машинного
  * нуля) или сравнив K<sub>α</sub> с обращением AᵀA, посчитанным независимо
  * для малых степеней, где такое обращение ещё достоверно.
+ *
+ * @author ssv
  */
 public class LeastSquares {
 
@@ -79,6 +81,13 @@ public class LeastSquares {
     /** Матрица Qᵀ того же разложения. */
     private double[][] qt;
 
+    /**
+     * Резервирует матрицу наблюдений и буферы ортогонального разложения.
+     *
+     * @param rows строки таблицы в порядке вывода
+     * @param cols число столбцов матрицы
+     * @param timeScale масштаб нормировки времени, с
+     */
     private LeastSquares(int rows, int cols, double timeScale) {
         this.rows = rows;
         this.cols = cols;
@@ -104,6 +113,7 @@ public class LeastSquares {
      * @param weight    вес измерения (единица, делённая на СКО измерения)
      * @param degree    степень аппроксимирующего полинома m
      * @param timeScale масштаб нормировки времени L, с
+     * @return подготовленный решатель по заданным временам, типам измерений и весам
      */
     public static LeastSquares forPolynomial(double[] s, boolean[] velocity,
             double[] weight, int degree, double timeScale) {
@@ -199,7 +209,12 @@ public class LeastSquares {
         this.qt = q;
     }
 
-    /** Единичная матрица порядка n. */
+    /**
+     * Единичная матрица порядка n.
+     *
+     * @param n порядок матрицы
+     * @return единичная квадратная матрица заданного порядка
+     */
     private static double[][] identity(int n) {
         double[][] e = new double[n][n];
         for (int i = 0; i < n; i++) {
@@ -216,6 +231,10 @@ public class LeastSquares {
      * надо разделить на L в j-й степени. Нулевой коэффициент – это сама
      * оценка параметра в момент привязки, первый, делённый на L, – оценка
      * скорости его изменения.
+     *
+     * @param measurements вектор наблюдений в порядке строк матрицы
+     * @param weight веса измерений, обратные их СКО
+     * @return коэффициенты полинома от свободного члена к старшим степеням
      */
     public double[] solve(double[] measurements, double[] weight) {
         double[] b = new double[rows];
@@ -233,7 +252,12 @@ public class LeastSquares {
         return backSubstitute(qtb);
     }
 
-    /** Обратный ход: решение верхнетреугольной системы R·α = y. */
+    /**
+     * Обратный ход: решение верхнетреугольной системы R·α = y.
+     *
+     * @param y правая часть треугольной системы
+     * @return решение верхнетреугольной системы обратным ходом
+     */
     private double[] backSubstitute(double[] y) {
         double[] c = new double[cols];
         for (int i = cols - 1; i >= 0; i--) {
@@ -259,6 +283,8 @@ public class LeastSquares {
      * Сначала обращается треугольная матрица R (обратный ход по столбцам),
      * затем перемножаются R⁻¹ и R⁻ᵀ. Обе операции точные в том смысле,
      * что не требуют вычисления AᵀA.
+     *
+     * @return матрица ковариаций оценок коэффициентов
      */
     public double[][] covariance() {
         double[][] inv = new double[cols][cols]; // R в минус первой степени
@@ -297,17 +323,26 @@ public class LeastSquares {
      * растущая за её пределами.
      *
      * @param s время относительно момента привязки, с
+     * @return СКО значения полинома в заданной точке
      */
     public double sigmaAt(double s) {
         return ErrorFormulas.sigma(covariance(), s / scale);
     }
 
-    /** Масштаб нормировки времени L, с. */
+    /**
+     * Масштаб нормировки времени L, с.
+     *
+     * @return масштаб нормировки времени в секундах
+     */
     public double timeScale() {
         return scale;
     }
 
-    /** Степень аппроксимирующего полинома m. */
+    /**
+     * Степень аппроксимирующего полинома m.
+     *
+     * @return степень полинома по числу коэффициентов
+     */
     public int degree() {
         return cols - 1;
     }

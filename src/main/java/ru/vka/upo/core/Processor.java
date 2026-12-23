@@ -30,6 +30,10 @@ import ru.vka.upo.model.Settings;
  * Способ вычисления динамической составляющей задаётся режимом
  * {@link Mode}: по умолчанию принято определение из руководства к работе,
  * два других режима сохранены для сопоставления с прежней программой.
+ * Для ANCHOR и AVERAGED выборки не пересекаются. LEGACY воспроизводит прежнюю расстановку и порядок
+ * округления для сверки с исходной программой.
+ *
+ * @author ssv
  */
 public class Processor {
 
@@ -39,6 +43,8 @@ public class Processor {
     /**
      * Способ вычисления динамической составляющей ошибки и размещения
      * выборок по интервалу измерений.
+     *
+     * @author ssv
      */
     public enum Mode {
 
@@ -86,10 +92,20 @@ public class Processor {
 
         private final String title;
 
+        /**
+         * Закрепляет подпись элемента перечисления для списков выбора.
+         *
+         * @param title подпись для отображения
+         */
         Mode(String title) {
             this.title = title;
         }
 
+        /**
+         * Формирует подпись для отображения без изменения данных объекта.
+         *
+         * @return подпись текущего значения для списка выбора
+         */
         @Override
         public String toString() {
             return title;
@@ -100,35 +116,71 @@ public class Processor {
     private final Trajectory trajectory;
     private Mode mode = ru.vka.upo.model.Settings.errorMode();
 
+    /**
+     * Подбирает модель движения по типу измерителя и создаёт обработчик заданного режима.
+     *
+     * @param data исходные параметры измерений и обработки
+     */
     public Processor(InputData data) {
         this(data, Trajectory.of(data));
     }
 
+    /**
+     * Связывает условия измерений с моделью движения для расчёта таблицы ошибок.
+     *
+     * @param data исходные параметры измерений и обработки
+     * @param trajectory модель движения объекта
+     */
     public Processor(InputData data, Trajectory trajectory) {
         this.data = data;
         this.trajectory = trajectory;
     }
 
-    /** Задаёт способ вычисления динамической составляющей ошибки. */
+    /**
+     * Задаёт способ вычисления динамической составляющей ошибки.
+     *
+     * @param mode режим ошибок или null для ANCHOR
+     * @return этот же обработчик после выбора режима
+     */
     public Processor setMode(Mode mode) {
         this.mode = mode == null ? Mode.ANCHOR : mode;
         return this;
     }
 
+    /**
+     * Возвращает режим вычисления ошибок.
+     *
+     * @return режим вычисления ошибок
+     */
     public Mode getMode() {
         return mode;
     }
 
-    /** Считается ли динамическая ошибка средней по интервалу усреднения. */
+    /**
+     * Считается ли динамическая ошибка средней по интервалу усреднения.
+     *
+     * @return true для AVERAGED и LEGACY, false для ANCHOR
+     */
     public boolean isAveraged() {
         return mode != Mode.ANCHOR;
     }
 
+    /**
+     * Возвращает модель движения для текущего расчёта.
+     *
+     * @return модель движения для текущего расчёта
+     */
     public Trajectory getTrajectory() {
         return trajectory;
     }
 
-    /** Число строк без расчёта ошибок. У прежней программы есть отдельный предел. */
+    /**
+     * Число строк без расчёта ошибок. У прежней программы есть отдельный предел.
+     *
+     * @param d условия измерений и параметры обработки
+     * @param mode режим расчёта ошибок
+     * @return число строк таблицы в выбранном режиме
+     */
     public static int rowCount(InputData d, Mode mode) {
         int count = SampleWindows.count(d.getInterval(), d.getSampleSize(), d.getStep(), ROWS);
         if (mode != Mode.LEGACY || count == 0) {
@@ -143,7 +195,12 @@ public class Processor {
         return legacyRows;
     }
 
-    /** По одной строке на каждую фактическую выборку. */
+    /**
+     * По одной строке на каждую фактическую выборку.
+     *
+     * @return строки фактических выборок в порядке времени
+     * @throws IllegalArgumentException если выборка не помещается в интервал измерений
+     */
     public List<ErrorRow> table() {
         List<ErrorRow> rows = new ArrayList<>();
         for (double start : windowStarts()) {
@@ -159,6 +216,11 @@ public class Processor {
         return rows;
     }
 
+    /**
+     * Проверяет до расчёта, помещается ли выборка в интервал измерений.
+     *
+     * @throws IllegalArgumentException если выборка не помещается в интервал измерений
+     */
     private void checkStep() {
         if (!(data.getStep() > 0 && data.getStep() <= SampleWindows.maxStep(
                 data.getInterval(), data.getSampleSize()))) {
@@ -166,7 +228,12 @@ public class Processor {
         }
     }
 
-    /** Историческая разметка применяется только при сверке с прежней программой. */
+    /**
+     * Историческая разметка применяется только при сверке с прежней программой.
+     *
+     * @return времена начала фактических выборок в секундах
+     * @throws IllegalArgumentException если выборка не помещается в интервал измерений
+     */
     public double[] windowStarts() {
         checkStep();
         return mode != Mode.LEGACY
@@ -175,7 +242,13 @@ public class Processor {
                 : SampleWindows.legacy(data.getInterval(), data.getStep(), ROWS);
     }
 
-    /** Ошибки оценивания для выборки, начинающейся в момент windowStart. */
+    /**
+     * Ошибки оценивания для выборки, начинающейся в момент windowStart.
+     *
+     * @param windowStart время первого отсчёта выборки, с
+     * @return ошибки для переданной выборки с учётом режима процессора
+     * @throws IllegalArgumentException если выборка не помещается в интервал измерений
+     */
     public ErrorRow row(double windowStart) {
         checkStep();
         if (data.getMeasured() == InputData.Measured.VELOCITY) {
@@ -333,6 +406,9 @@ public class Processor {
      *
      * Способы вычисления динамической ошибки ({@link Mode}) и размещение
      * выборок – те же, что при измерении дальности.
+     *
+     * @param windowStart время первого отсчёта выборки, с
+     * @return строка ошибок по измерениям одной скорости
      */
     private ErrorRow velocityOnlyRow(double windowStart) {
         int n = data.getSampleSize();
@@ -426,6 +502,11 @@ public class Processor {
      * @param trueRate  то же для радиальной скорости
      * @return {динамическая ошибка дальности, случайная ошибка дальности,
      *          динамическая ошибка скорости, случайная ошибка скорости}
+     * @param lsq решатель для текущей матрицы наблюдений
+     * @param truth значения без добавления шума
+     * @param weight веса измерений, обратные их СКО
+     * @param scale масштаб нормировки времени в секундах
+     * @param degree степень полинома m
      */
     private static double[] monteCarlo(LeastSquares lsq, double[] truth,
             double[] weight, double scale, int degree,

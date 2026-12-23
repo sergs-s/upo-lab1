@@ -21,22 +21,37 @@ import ru.vka.upo.model.VariantTable;
  *
  * Преподаватель входит по паролю; пароль задаётся в настроечном файле рядом
  * с программой (см. {@link Settings}). Поля обучающегося при этом гаснут.
+ *
+ * @author ssv
  */
 public class LoginPanel extends javax.swing.JPanel {
 
     private final MainFrame owner;
     private final ButtonGroup roleGroup = new ButtonGroup();
 
+    /**
+     * Настраивает выбор роли и заполнение сведений об обучающемся.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     public LoginPanel(MainFrame owner) {
         this.owner = owner;
         initComponents();
         customize();
     }
 
+    /**
+     * Собирает содержимое формы и доступные команды перехода в одну страницу.
+     *
+     * @return контейнер страницы «Вход» с отдельной навигационной панелью
+     */
     javax.swing.JPanel screen() {
         return ScreenLayout.page(this, null, btnEnter);
     }
 
+    /**
+     * Настраивает компоненты и поведение формы после инициализации редактором NetBeans.
+     */
     private void customize() {
         roleGroup.add(rbStudent);
         roleGroup.add(rbTeacher);
@@ -51,6 +66,11 @@ public class LoginPanel extends javax.swing.JPanel {
 
         spnListNumber.setModel(new SpinnerNumberModel(1, 1, 999, 1));
         spnListNumber.addChangeListener(new ChangeListener() {
+            /**
+             * Обновляет назначенный вариант при изменении номера в списке группы.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void stateChanged(ChangeEvent e) {
                 showAssignedVariant();
@@ -61,6 +81,11 @@ public class LoginPanel extends javax.swing.JPanel {
         // (как и любой JTextField) сам посылает ActionEvent по Enter, если
         // на него подписан слушатель
         pwdTeacher.addActionListener(new java.awt.event.ActionListener() {
+            /**
+             * Запускает вход по нажатию клавиши ввода.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 btnEnterActionPerformed(e);
@@ -72,6 +97,11 @@ public class LoginPanel extends javax.swing.JPanel {
         // не видно, и непонятно, то ли пароль набран неверно, то ли просто
         // была включена русская раскладка
         pwdTeacher.addFocusListener(new java.awt.event.FocusAdapter() {
+            /**
+             * Подготавливает поле ввода к редактированию при получении фокуса.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void focusGained(java.awt.event.FocusEvent e) {
                 try {
@@ -97,6 +127,11 @@ public class LoginPanel extends javax.swing.JPanel {
         lblAssignedValue.setText(v == null ? "–" : v.toString());
     }
 
+    /**
+     * Читает номер, по которому определяется задание обучающегося.
+     *
+     * @return номер из списка группы или ноль для нечислового содержимого
+     */
     private int listNumber() {
         Object v = spnListNumber.getValue();
         return v instanceof Number ? ((Number) v).intValue() : 0;
@@ -118,7 +153,11 @@ public class LoginPanel extends javax.swing.JPanel {
                 : "Вход преподавателя: расчёт всех пунктов задания сразу");
     }
 
-    /** Собирает сведения о вошедшем или возвращает null, если данных не хватает. */
+    /**
+     * Собирает сведения о вошедшем или возвращает null, если данных не хватает.
+     *
+     * @return данные пользователя либо null при отклонении ввода
+     */
     private Student collect() {
         Student s = new Student();
         if (rbStudent.isSelected()) {
@@ -169,23 +208,47 @@ public class LoginPanel extends javax.swing.JPanel {
             + "Порядок выполнения работы и содержание её пунктов приведены в окне "
             + "«Задание на работу»; с ним следует ознакомиться до начала расчётов.";
 
+    /**
+     * Переключает доступность полей для входа обучающегося.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void rbStudentActionPerformed(java.awt.event.ActionEvent evt) {
         updateRole();
     }
 
+    /**
+     * Переключает форму на проверку пароля преподавателя.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void rbTeacherActionPerformed(java.awt.event.ActionEvent evt) {
         updateRole();
     }
 
+    /**
+     * Открывает задание на лабораторную работу.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnTaskActionPerformed(java.awt.event.ActionEvent evt) {
         TaskFrame.show(this);
     }
 
-    /** Теорию логично посмотреть ещё до начала работы. */
+    /**
+     * Теорию логично посмотреть ещё до начала работы.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnHelpActionPerformed(java.awt.event.ActionEvent evt) {
         HelpFrame.show(this);
     }
 
+    /**
+     * Проверяет данные входа и инициирует сеанс выбранной роли.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnEnterActionPerformed(java.awt.event.ActionEvent evt) {
         if (!btnEnter.isEnabled()) {
             return;
@@ -207,6 +270,12 @@ public class LoginPanel extends javax.swing.JPanel {
         });
     }
 
+    /**
+     * Открывает сеанс с учётом сохранённой работы и результата контроля.
+     *
+     * @param s данные обучающегося
+     * @param record запись обучающегося или null для нового входа
+     */
     private void enter(Student s, JournalRecord record) {
         JournalKeeper journal = owner.getJournalKeeper();
         if (record != null && record.isFailed()) {
@@ -252,9 +321,14 @@ public class LoginPanel extends javax.swing.JPanel {
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * Создаёт компоненты формы «Вход», задаёт компоновку и подключает события.
+     * Анонимные слушатели передают событие соответствующим обработчикам формы.
+     * {@link #rbStudentActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #rbTeacherActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnTaskActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnHelpActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnEnterActionPerformed(java.awt.event.ActionEvent)}.
+     * Код внутри защищённого блока заново формируется редактором NetBeans.
      */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

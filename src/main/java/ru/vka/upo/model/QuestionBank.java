@@ -14,6 +14,8 @@ import java.util.Random;
  * и приведена к единому виду пунктуация. Номера правильных ответов
  * установлены экспериментально по отклику прежней программы, поэтому
  * оценка в новой программе выставляется так же, как выставлялась раньше.
+ *
+ * @author ssv
  */
 public final class QuestionBank {
 
@@ -25,9 +27,17 @@ public final class QuestionBank {
 
     private static final List<Question> ALL = createAll();
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private QuestionBank() {
     }
 
+    /**
+     * Предоставляет вопросы до случайного отбора для сеанса.
+     *
+     * @return полный список вопросов банка
+     */
     public static List<Question> all() {
         return ALL;
     }
@@ -38,6 +48,9 @@ public final class QuestionBank {
      * В прежней программе набор вопросов жёстко определялся номером варианта,
      * то есть был одним и тем же при каждом запуске. Здесь набор случайный:
      * это честнее по отношению к обучающемуся и не позволяет заучить ответы.
+     *
+     * @param random генератор случайного выбора вопросов
+     * @return список вопросов для одного прохождения контроля
      */
     public static List<Question> selectForSession(Random random) {
         List<Question> pool = new ArrayList<>(ALL);
@@ -45,10 +58,24 @@ public final class QuestionBank {
         return new ArrayList<>(pool.subList(0, Math.min(QUESTIONS_PER_SESSION, pool.size())));
     }
 
+    /**
+     * Собирает один элемент банка из формулировки и вариантов ответа.
+     *
+     * @param id идентификатор вопроса
+     * @param text текст для отображения
+     * @param correct номер верного ответа с единицы
+     * @param options варианты ответов в порядке нумерации
+     * @return вопрос с вариантами в переданном порядке
+     */
     private static Question q(String id, String text, int correct, String... options) {
         return new Question(id, text, Arrays.asList(options), correct);
     }
 
+    /**
+     * Формирует исходный банк заданий для входного контроля.
+     *
+     * @return заново сформированный перечень вопросов контроля
+     */
     private static List<Question> createAll() {
         List<Question> list = new ArrayList<>();
 

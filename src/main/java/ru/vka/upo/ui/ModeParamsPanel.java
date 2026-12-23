@@ -23,6 +23,8 @@ import ru.vka.upo.model.Validation;
  *
  * Траектория и условия измерений здесь не показываются и не меняются –
  * для них по-прежнему служит экран ввода данных.
+ *
+ * @author ssv
  */
 public class ModeParamsPanel extends javax.swing.JPanel {
 
@@ -32,17 +34,28 @@ public class ModeParamsPanel extends javax.swing.JPanel {
     private InputData result;
     private Runnable onFinish;
 
+    /**
+     * Подготавливает поля режима и обработчики изменения интервала усреднения.
+     */
     public ModeParamsPanel() {
         initComponents();
         customize();
     }
 
+    /**
+     * Настраивает компоненты и поведение формы после инициализации редактором NetBeans.
+     */
     private void customize() {
         spnDegree.setModel(new SpinnerNumberModel(0, 0, 12, 1));
         spnSample.setModel(new SpinnerNumberModel(49, 2, 999, 1));
         spnAnchor.setModel(new SpinnerNumberModel(25, 1, 999, 1));
 
         ChangeListener cl = new ChangeListener() {
+            /**
+             * Пересчитывает длительность усреднения при изменении объёма выборки.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void stateChanged(ChangeEvent e) {
                 updateAveraging();
@@ -52,16 +65,31 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         spnSample.addChangeListener(cl);
         spnAnchor.addChangeListener(cl);
         txtStep.getDocument().addDocumentListener(new DocumentListener() {
+            /**
+             * Обновляет зависимые поля после вставки символов.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void insertUpdate(DocumentEvent e) {
                 updateAveraging();
             }
 
+            /**
+             * Обновляет зависимые поля после удаления символов.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void removeUpdate(DocumentEvent e) {
                 updateAveraging();
             }
 
+            /**
+             * Обрабатывает изменение атрибутов документа тем же путём, что и ввод текста.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void changedUpdate(DocumentEvent e) {
                 updateAveraging();
@@ -69,7 +97,11 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         });
     }
 
-    /** Заполняет поля параметрами режима, действующими сейчас в расчёте. */
+    /**
+     * Заполняет поля параметрами режима, действующими сейчас в расчёте.
+     *
+     * @param base исходные данные до редактирования
+     */
     public void setBase(InputData base) {
         this.base = base;
         this.result = null;
@@ -83,21 +115,34 @@ public class ModeParamsPanel extends javax.swing.JPanel {
     /**
      * Копия исходных данных с заданными параметрами режима обработки или
      * null, если работа с панелью закончена кнопкой «Отмена».
+     *
+     * @return результат редактирования либо null при отмене
      */
     public InputData getResult() {
         return result;
     }
 
-    /** Что сделать, когда нажата «ОК» или «Отмена»: обычно закрыть окно. */
+    /**
+     * Что сделать, когда нажата «ОК» или «Отмена»: обычно закрыть окно.
+     *
+     * @param onFinish действие при завершении диалога
+     */
     public void setOnFinish(Runnable onFinish) {
         this.onFinish = onFinish;
     }
 
-    /** Кнопка, срабатывающая по клавише «Ввод». */
+    /**
+     * Кнопка, срабатывающая по клавише «Ввод».
+     *
+     * @return Кнопка, срабатывающая по клавише «Ввод»
+     */
     public JButton getOkButton() {
         return btnOk;
     }
 
+    /**
+     * Пересчитывает подпись длительности выборки по N и шагу.
+     */
     private void updateAveraging() {
         if (base == null) {
             return;
@@ -121,7 +166,11 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         }
     }
 
-    /** Копия исходных данных с новыми параметрами режима обработки. */
+    /**
+     * Копия исходных данных с новыми параметрами режима обработки.
+     *
+     * @return копия базовых условий с параметрами из редактора
+     */
     private InputData collect() {
         InputData d = base.clone();
         d.setDegree((Integer) spnDegree.getValue());
@@ -136,6 +185,12 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         return d;
     }
 
+    /**
+     * Форматирует число для таблицы или пояснения без изменения исходного значения.
+     *
+     * @param v числовое значение для преобразования
+     * @return число без лишних нулей или пустая строка для NaN
+     */
     private static String num(double v) {
         if (Double.isNaN(v)) {
             return "";
@@ -146,11 +201,21 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         return String.format(Locale.ROOT, "%s", v);
     }
 
+    /**
+     * Округляет с помощью Math.rint после переноса десятичного разделителя.
+     *
+     * @param v числовое значение для преобразования
+     * @param digits число знаков после десятичного разделителя
+     * @return число, округлённое до указанного количества дробных знаков
+     */
     private static double round(double v, int digits) {
         double k = Math.pow(10, digits);
         return Math.rint(v * k) / k;
     }
 
+    /**
+     * Вызывает обработчик окончания редактирования параметров.
+     */
     private void finish() {
         if (onFinish != null) {
             onFinish.run();
@@ -158,9 +223,12 @@ public class ModeParamsPanel extends javax.swing.JPanel {
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * Создаёт компоненты формы «Параметры режима», задаёт компоновку и подключает события.
+     * Анонимные слушатели передают событие соответствующим обработчикам формы.
+     * {@link #btnAnchorMiddleActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnOkActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnCancelActionPerformed(java.awt.event.ActionEvent)}.
+     * Код внутри защищённого блока заново формируется редактором NetBeans.
      */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -281,12 +349,22 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         );
     }// </editor-fold>//GEN-END:initComponents
 
+    /**
+     * Устанавливает привязку к середине текущей выборки.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnAnchorMiddleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAnchorMiddleActionPerformed
         int n = (Integer) spnSample.getValue();
         spnAnchor.setValue((n + 1) / 2);
         updateAveraging();
     }//GEN-LAST:event_btnAnchorMiddleActionPerformed
 
+    /**
+     * Проверяет изменения и завершает диалог при допустимом режиме.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnOkActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnOkActionPerformed
         if (!btnOk.isEnabled()) {
             return;
@@ -295,6 +373,11 @@ public class ModeParamsPanel extends javax.swing.JPanel {
         finish();
     }//GEN-LAST:event_btnOkActionPerformed
 
+    /**
+     * Завершает редактирование без применения нового режима.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnCancelActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelActionPerformed
         result = null;
         finish();

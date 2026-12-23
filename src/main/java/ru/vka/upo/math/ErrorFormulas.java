@@ -49,9 +49,14 @@ package ru.vka.upo.math;
  * равно σ<sub>изм</sub>/√N. При m ≥ 1 значение в середине выборки должно
  * быть наименьшим, а при удалении от неё – расти; профиль симметричен
  * относительно середины, если выборка расположена симметрично.
+ *
+ * @author ssv
  */
 public final class ErrorFormulas {
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private ErrorFormulas() {
     }
 
@@ -65,6 +70,7 @@ public final class ErrorFormulas {
      *
      * @param covariance корреляционная матрица ошибок оценок коэффициентов
      * @param x          нормированное время (t − t₀)/L
+     * @return СКО оценки в заданной точке
      */
     public static double sigma(double[][] covariance, double x) {
         int k = covariance.length;
@@ -87,6 +93,10 @@ public final class ErrorFormulas {
      *
      * Если одна из составляющих не определена (например, оценки скорости
      * нет при полиноме нулевой степени), результат тоже не определён.
+     *
+     * @param dynamic динамическая составляющая ошибки
+     * @param random СКО случайной ошибки
+     * @return корень из суммы квадратов составляющих
      */
     public static double total(double dynamic, double random) {
         if (Double.isNaN(dynamic) || Double.isNaN(random)) {
@@ -106,6 +116,7 @@ public final class ErrorFormulas {
      * расчётов и для наглядного сравнения двух определений.
      *
      * @param residuals невязки в каждом измерении выборки
+     * @return среднеквадратическое значение остатков
      */
     public static double rms(double[] residuals) {
         double sum = 0;

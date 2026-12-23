@@ -57,9 +57,14 @@ import java.util.Random;
  * (для выборки из 10000 чисел отклонение того и другого составляет доли
  * процента), а также что при одинаковом зерне последовательности совпадают
  * полностью.
+ *
+ * @author ssv
  */
 public final class Noise {
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private Noise() {
     }
 
@@ -70,6 +75,7 @@ public final class Noise {
      * @param count число измерений
      * @param sigma среднее квадратическое отклонение ошибки измерения
      * @param seed  зерно датчика: при одном и том же зерне числа те же
+     * @return массив реализаций шума заданной длины
      */
     public static double[] sample(int count, double sigma, long seed) {
         Random rnd = new Random(seed);

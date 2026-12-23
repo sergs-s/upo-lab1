@@ -16,14 +16,24 @@ import java.util.Locale;
  *       src/test/java/ru/vka/upo/math/MathCheck.java
  * java -cp target/classes:target/check ru.vka.upo.math.MathCheck
  * </pre>
+ *
+ * @author ssv
  */
 public final class MathCheck {
 
     private static int failed;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private MathCheck() {
     }
 
+    /**
+     * Запускает независимые численные проверки МНК, геометрии и характеристик шума.
+     *
+     * @param args аргументы командной строки не используются
+     */
     public static void main(String[] args) {
         leastSquaresOnExactPolynomial();
         covarianceAgainstDirectInverse();
@@ -431,7 +441,12 @@ public final class MathCheck {
     // вспомогательное
     // ------------------------------------------------------------------
 
-    /** Обращение матрицы методом Гаусса-Жордана в двойной точности. */
+    /**
+     * Обращение матрицы методом Гаусса-Жордана в двойной точности.
+     *
+     * @param a исходная квадратная матрица
+     * @return обратная матрица для независимой сверки ковариаций
+     */
     private static double[][] invert(double[][] a) {
         int n = a.length;
         double[][] m = new double[n][n];
@@ -460,6 +475,13 @@ public final class MathCheck {
         return e;
     }
 
+    /**
+     * Выводит итог отдельной проверки и увеличивает счётчик неудач при расхождении.
+     *
+     * @param what наименование проверяемого условия
+     * @param ok true при успешном выполнении проверки
+     * @param detail подробности результата проверки
+     */
     private static void report(String what, boolean ok, String detail) {
         if (!ok) {
             failed++;
@@ -468,6 +490,12 @@ public final class MathCheck {
                 + (detail.isEmpty() ? "" : " [" + detail + "]"));
     }
 
+    /**
+     * Компактная запись числа в протоколе математической проверки.
+     *
+     * @param v числовое значение для преобразования
+     * @return компактная запись числа в протоколе математической проверки
+     */
     private static String fmt(double v) {
         return String.format(Locale.ROOT, "%.6g", v);
     }

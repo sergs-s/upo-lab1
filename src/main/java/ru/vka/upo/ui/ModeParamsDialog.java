@@ -22,6 +22,9 @@ import ru.vka.upo.model.InputData;
  * Само окно – только рамка: поля, кнопки и расчёт интервала усреднения
  * лежат в {@link ModeParamsPanel}, которая правится в конструкторе форм
  * NetBeans.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public final class ModeParamsDialog extends JDialog {
 
@@ -29,10 +32,19 @@ public final class ModeParamsDialog extends JDialog {
 
     private final ModeParamsPanel panel = new ModeParamsPanel();
 
+    /**
+     * Создаёт модальный редактор режима и связывает его закрытие с результатом ввода.
+     *
+     * @param owner окно, управляющее показом формы
+     * @param base исходный набор условий до изменения режима
+     */
     private ModeParamsDialog(Window owner, InputData base) {
         super(owner, "Параметры режима обработки", ModalityType.APPLICATION_MODAL);
         panel.setBase(base);
         panel.setOnFinish(new Runnable() {
+            /**
+             * Скрывает модальное окно после завершения редактирования.
+             */
             @Override
             public void run() {
                 setVisible(false);
@@ -52,6 +64,10 @@ public final class ModeParamsDialog extends JDialog {
      * Показывает окно и возвращает копию {@code base} с новыми параметрами
      * режима обработки, или {@code null}, если нажата «Отмена» либо окно
      * закрыто.
+     *
+     * @param parent компонент, относительно которого открывается окно
+     * @param base исходный набор условий до изменения режима
+     * @return подтверждённые параметры либо null при отмене
      */
     public static InputData show(java.awt.Component parent, InputData base) {
         ModeParamsDialog d = new ModeParamsDialog(

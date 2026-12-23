@@ -18,6 +18,8 @@ import ru.vka.upo.model.Settings;
  * данных, результаты расчёта, графики и иллюстрации.
  *
  * Смена экранов выполняется методом {@link #showCard(String)}.
+ *
+ * @author ssv
  */
 public class MainFrame extends javax.swing.JFrame {
 
@@ -46,6 +48,15 @@ public class MainFrame extends javax.swing.JFrame {
     private Dimension normalSize;
 
     // Оба размера заданы в физических пикселях. Масштаб применяем ровно один раз.
+    /**
+     * Переводит сохранённое число физических пикселей в размер Swing. При неверном или неположительном
+     * значении использует запасной размер.
+     *
+     * @param key ключ свойства
+     * @param scale коэффициент масштабирования
+     * @param fallback значение при отсутствии настройки
+     * @return размер окна в координатах Swing с учётом системного масштаба
+     */
     private static int windowDimension(String key, double scale, int fallback) {
         int pixels;
         try {
@@ -56,6 +67,9 @@ public class MainFrame extends javax.swing.JFrame {
         return (int) Math.round((pixels > 0 ? pixels : fallback) / scale);
     }
 
+    /**
+     * Запоминает габариты окна для следующего запуска.
+     */
     private void rememberSize() {
         if (getExtendedState() != NORMAL) return;
         java.awt.geom.AffineTransform scale = getGraphicsConfiguration().getDefaultTransform();
@@ -63,6 +77,9 @@ public class MainFrame extends javax.swing.JFrame {
                 (int) Math.round(getHeight() * scale.getScaleY()));
     }
 
+    /**
+     * Восстанавливает сохранённый размер в пределах рабочей области экрана.
+     */
     private void restoreSize() {
         java.awt.GraphicsConfiguration config = getGraphicsConfiguration();
         Rectangle area = config.getBounds();
@@ -78,12 +95,20 @@ public class MainFrame extends javax.swing.JFrame {
                 area.y + insets.top + (h - getHeight()) / 2);
         rememberSize();
         addComponentListener(new ComponentAdapter() {
+            /**
+             * Обновляет размеры для последующего восстановления окна.
+             *
+             * @param event уведомление об изменении размера окна
+             */
             @Override public void componentResized(ComponentEvent event) {
                 rememberSize();
             }
         });
     }
 
+    /**
+     * Создаёт главное окно, подключает страницы лабораторной работы и обработку штатного выхода.
+     */
     public MainFrame() {
         // без рамки и системных кнопок: setUndecorated() нужно вызвать до того,
         // как окно станет отображаемым, а initComponents() уже вызывает pack()
@@ -144,6 +169,11 @@ public class MainFrame extends javax.swing.JFrame {
             // = false в Настройки.properties
             restoreSize();
             addWindowListener(new java.awt.event.WindowAdapter() {
+                /**
+                 * Запускает штатный выход с проверкой незаписанной оценки.
+                 *
+                 * @param e событие, вызвавшее обработчик Swing
+                 */
                 @Override
                 public void windowClosing(java.awt.event.WindowEvent e) {
                     confirmExit();
@@ -154,7 +184,11 @@ public class MainFrame extends javax.swing.JFrame {
         showCard(CARD_LOGIN);
     }
 
-    /** Единственный способ завершить работу программы – кнопка «Выход». */
+    /**
+     * Единственный способ завершить работу программы – кнопка «Выход».
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnExitActionPerformed(java.awt.event.ActionEvent evt) {
         confirmExit();
     }
@@ -191,7 +225,11 @@ public class MainFrame extends javax.swing.JFrame {
         }
     }
 
-    /** Показывает экран с заданным именем. */
+    /**
+     * Показывает экран с заданным именем.
+     *
+     * @param name имя элемента
+     */
     public final void showCard(String name) {
         if (journalKeeper.hasPendingScore()) {
             return;
@@ -222,6 +260,11 @@ public class MainFrame extends javax.swing.JFrame {
     /** Журнал обучающихся: сохранение и восстановление работы. */
     private JournalKeeper journalKeeper;
 
+    /**
+     * Возвращает координатор записи журнала текущего окна.
+     *
+     * @return объект, координирующий восстановление и сохранение работы
+     */
     JournalKeeper getJournalKeeper() {
         return journalKeeper;
     }
@@ -233,7 +276,12 @@ public class MainFrame extends javax.swing.JFrame {
         }
     }
 
-    /** Подставляет восстановленные из журнала данные в поля экрана ввода. */
+    /**
+     * Подставляет восстановленные из журнала данные в поля экрана ввода.
+     *
+     * @param d условия измерений и параметры обработки
+     * @param v вариант задания
+     */
     void restoreInputFields(InputData d, VariantTable.Variant v) {
         inputPanel.restore(d, v);
     }
@@ -248,6 +296,11 @@ public class MainFrame extends javax.swing.JFrame {
     /** Сведения о том, кто работает с программой. */
     private Student student = new Student();
 
+    /**
+     * Возвращает сведения о текущем пользователе.
+     *
+     * @return пользователь, связанный с текущим сеансом
+     */
     public Student getStudent() {
         return student;
     }
@@ -255,6 +308,8 @@ public class MainFrame extends javax.swing.JFrame {
     /**
      * Принимает сведения о вошедшем. Обучающемуся вместе с этим назначается
      * вариант, и его исходные данные становятся текущими.
+     *
+     * @param student данные обучающегося текущего сеанса
      */
     public void setStudent(Student student) {
         this.student = student == null ? new Student() : student;
@@ -264,7 +319,11 @@ public class MainFrame extends javax.swing.JFrame {
         }
     }
 
-    /** Вариант, назначенный обучающемуся, или null у преподавателя. */
+    /**
+     * Вариант, назначенный обучающемуся, или null у преподавателя.
+     *
+     * @return Вариант, назначенный обучающемуся, или null у преподавателя
+     */
     public VariantTable.Variant getSelectedVariant() {
         return student.getVariant();
     }
@@ -272,10 +331,20 @@ public class MainFrame extends javax.swing.JFrame {
     /** Исходные данные, принятые на экране ввода: их получит расчётное ядро. */
     private InputData inputData = new InputData();
 
+    /**
+     * Возвращает исходные данные главного окна.
+     *
+     * @return актуальные условия для перехода между формами
+     */
     public InputData getInputData() {
         return inputData;
     }
 
+    /**
+     * Задаёт исходные данные главного окна.
+     *
+     * @param inputData исходные данные для следующих расчётов
+     */
     public void setInputData(InputData inputData) {
         this.inputData = inputData;
     }
@@ -288,6 +357,8 @@ public class MainFrame extends javax.swing.JFrame {
      * результатов, не оставлял эти поля устаревшими: без этого при переходе
      * на экран ввода («К вводу данных») там были бы видны прежние значения,
      * а не те, что уже действуют в расчёте.
+     *
+     * @param d условия измерений и параметры обработки
      */
     public void syncModeParams(InputData d) {
         inputPanel.applyModeParams(d);
@@ -297,12 +368,18 @@ public class MainFrame extends javax.swing.JFrame {
     /**
      * Передаёт экрану преподавателя исходные данные, заданные вручную на
      * экране ввода: расчёт всех пунктов пойдёт по ним, а не по варианту.
+     *
+     * @param d условия измерений и параметры обработки
      */
     public void setTeacherManualData(InputData d) {
         teacherPanel.setManualData(d);
     }
 
-    /** Развёрнуто ли главное окно на весь экран (настройка window.fullscreen). */
+    /**
+     * Развёрнуто ли главное окно на весь экран (настройка window.fullscreen).
+     *
+     * @return true в полноэкранном режиме главного окна
+     */
     public boolean isFullScreenMode() {
         return fullScreen;
     }
@@ -310,25 +387,39 @@ public class MainFrame extends javax.swing.JFrame {
     /** Рабочая тетрадь обучающегося: живёт всё время работы с программой. */
     private final Notebook notebook = new Notebook();
 
+    /**
+     * Возвращает рабочую тетрадь текущего сеанса.
+     *
+     * @return тетрадь текущего пользователя
+     */
     public Notebook getNotebook() {
         return notebook;
     }
 
-    /** Экран рабочей тетради: нужен отчёту, чтобы взять готовые графики. */
+    /**
+     * Экран рабочей тетради: нужен отчёту, чтобы взять готовые графики.
+     *
+     * @return Экран рабочей тетради: нужен отчёту, чтобы взять готовые графики
+     */
     public NotebookPanel getNotebookPanel() {
         return notebookPanel;
     }
 
-    /** Выводит строку состояния в нижней части окна. */
+    /**
+     * Выводит строку состояния в нижней части окна.
+     *
+     * @param text текст для отображения
+     */
     public void setStatus(String text) {
         lblStatus.setToolTipText(text);
         lblStatus.setText(text == null || text.isEmpty() ? " " : text);
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * Создаёт компоненты формы «Главное окно», задаёт компоновку и подключает события.
+     * Анонимные слушатели передают событие соответствующим обработчикам формы.
+     * {@link #btnExitActionPerformed(java.awt.event.ActionEvent)}.
+     * Код внутри защищённого блока заново формируется редактором NetBeans.
      */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

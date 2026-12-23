@@ -29,6 +29,8 @@ import java.util.TreeMap;
  * <pre>
  * java -cp target/classes:target/check ru.vka.upo.model.JournalCheck
  * </pre>
+ *
+ * @author ssv
  */
 public final class JournalCheck {
 
@@ -36,9 +38,19 @@ public final class JournalCheck {
     private static final long DAY = 24L * 60 * 60 * 1000;
     private static int failures;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private JournalCheck() {
     }
 
+    /**
+     * Проверяет запись, восстановление, повреждение файлов и недоступность временного журнала.
+     *
+     * @param args ключ --disabled запускает дочернюю проверку отключённого журнала
+     * @throws Exception если не удалось подготовить временный сеанс, обратиться к его данным или
+     *     выполнить проверяемое действие
+     */
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && "--disabled".equals(args[0])) {
             disabledChild();
@@ -173,7 +185,14 @@ public final class JournalCheck {
         System.exit(failures == 0 ? 0 : 1);
     }
 
-    /** Запись-образец: исходные данные, два заполненных пункта, вывод. */
+    /**
+     * Запись-образец: исходные данные, два заполненных пункта, вывод.
+     *
+     * @param name фамилия тестового обучающегося
+     * @param group учебная группа
+     * @param score оценка или null, если контроль не завершён
+     * @return массив реализаций шума заданной длины
+     */
     static JournalRecord sample(String name, String group, Integer score) {
         JournalRecord r = new JournalRecord();
         r.setName(name);
@@ -211,7 +230,13 @@ public final class JournalCheck {
         return r;
     }
 
-    /** Совпадение двух записей по всем полям (через их запись в строки). */
+    /**
+     * Совпадение двух записей по всем полям (через их запись в строки).
+     *
+     * @param a запись журнала для текущего обучающегося
+     * @param b запись журнала для текущего обучающегося
+     * @return Совпадение двух записей по всем полям (через их запись в строки)
+     */
     static boolean same(JournalRecord a, JournalRecord b) {
         Properties pa = new Properties();
         Properties pb = new Properties();
@@ -225,7 +250,17 @@ public final class JournalCheck {
         return eq && (a.getScore() == null ? b.getScore() == null : a.getScore().equals(b.getScore()));
     }
 
-    /** Меняет одну строку файла записи и проверяет, что запись удаляется. */
+    /**
+     * Меняет одну строку файла записи и проверяет, что запись удаляется.
+     *
+     * @param j журнал на временных данных
+     * @param name фамилия тестового обучающегося
+     * @param group учебная группа
+     * @param score число правильных ответов в контроле
+     * @param key ключ свойства
+     * @param value подменяемое значение поля
+     * @throws IOException при ошибке чтения или записи файла для JournalCheck
+     */
     private static void tamper(Journal j, String name, String group, int score,
             String key, String value) throws IOException {
         JournalRecord r = sample(name, group, score);
@@ -252,10 +287,31 @@ public final class JournalCheck {
         check("изменено поле " + key + ": файл удалён", !Files.exists(f));
     }
 
+    /**
+     * Способ изменения байтов тестовой записи. Позволяет проверить реакцию журнала на разные
+     * повреждения.
+     *
+     * @author ssv
+     */
     private interface Damage {
+        /**
+         * Изменённые байты записи для проверки обнаружения порчи.
+         *
+         * @param bytes содержимое файла записи
+         * @return изменённые байты записи для проверки обнаружения порчи
+         */
         byte[] apply(byte[] bytes);
     }
 
+    /**
+     * Подменяет данные тестового файла и проверяет реакцию журнала при чтении.
+     *
+     * @param j журнал на временных данных
+     * @param name фамилия тестового обучающегося
+     * @param what наименование проверяемого условия
+     * @param damage способ искажения тестовых данных
+     * @throws IOException при ошибке чтения или записи файла для JournalCheck
+     */
     private static void damaged(Journal j, String name, String what, Damage damage)
             throws IOException {
         JournalRecord r = sample(name, "325", 4);
@@ -266,7 +322,14 @@ public final class JournalCheck {
                 j.load(name, "325") == null && !Files.exists(f));
     }
 
-    /** Запускает эту же программу в отдельном процессе во временной папке. */
+    /**
+     * Запускает эту же программу в отдельном процессе во временной папке.
+     *
+     * @param j журнал на временных данных
+     * @param original исходная запись до отказа доступа
+     * @throws Exception если не удалось подготовить временный сеанс, обратиться к его данным или
+     *     выполнить проверяемое действие
+     */
     private static void unavailable(Journal j, JournalRecord original) throws Exception {
         Path file = j.fileFor(original.key());
         byte[] before = Files.readAllBytes(file);
@@ -295,6 +358,13 @@ public final class JournalCheck {
                 && same(original, j.loadForLogin(original.getName(), original.getGroup())));
     }
 
+    /**
+     * Пытается открыть запись для входа при имитации ошибки доступа.
+     *
+     * @param j журнал на временных данных
+     * @param r запись журнала для текущего обучающегося
+     * @return true, если доступ к тестовой записи был отклонён
+     */
     private static boolean denied(Journal j, JournalRecord r) {
         try {
             j.loadForLogin(r.getName(), r.getGroup());
@@ -304,6 +374,12 @@ public final class JournalCheck {
         }
     }
 
+    /**
+     * Запускает отдельную проверку с отключённым журналом.
+     *
+     * @throws Exception если не удалось подготовить временный сеанс, обратиться к его данным или
+     *     выполнить проверяемое действие
+     */
     private static void checkDisabled() throws Exception {
         Path dir = Files.createTempDirectory("journal-off");
         Files.write(dir.resolve("settings.properties"),
@@ -344,6 +420,13 @@ public final class JournalCheck {
         System.exit(off ? 0 : 1);
     }
 
+    /**
+     * Строка из заданного числа повторений символа.
+     *
+     * @param c повторяемый символ
+     * @param n число повторений
+     * @return строка из заданного числа повторений символа
+     */
     private static String repeat(char c, int n) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < n; i++) {
@@ -352,6 +435,11 @@ public final class JournalCheck {
         return sb.toString();
     }
 
+    /**
+     * Удаляет временные файлы сценария и их каталог, начиная с вложенных элементов.
+     *
+     * @param f временный файл или каталог сценария
+     */
     private static void deleteTree(File f) {
         File[] kids = f.listFiles();
         if (kids != null) {
@@ -362,6 +450,12 @@ public final class JournalCheck {
         f.delete();
     }
 
+    /**
+     * Выводит результат проверки и учитывает неудачу в итоговом счётчике.
+     *
+     * @param what наименование проверяемого условия
+     * @param ok true при успешном выполнении проверки
+     */
     private static void check(String what, boolean ok) {
         System.out.println((ok ? "  так  " : "  НЕТ  ") + what);
         if (!ok) {

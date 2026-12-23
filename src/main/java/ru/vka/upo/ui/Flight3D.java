@@ -11,8 +11,13 @@ import ru.vka.upo.core.Trajectory;
 import ru.vka.upo.model.InputData;
 import static java.lang.Math.*;
 
-/** Локальная система координат: X вдоль трассы, Y к зениту, Z поперёк трассы.
- * Радиус Земли принят за единицу. Положение станции на карте условное. */
+/**
+ * Локальная система координат: X вдоль трассы, Y к зениту, Z поперёк трассы.
+ * Радиус Земли принят за единицу. Положение станции на карте условное.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
+ */
 final class Flight3D extends JPanel {
     private static final Color CYAN = new Color(0x75edff);
     private static final Color GOLD = new Color(0xffd36a);
@@ -31,15 +36,28 @@ final class Flight3D extends JPanel {
     private BufferedImage background;
     private Camera camera;
 
+    /**
+     * Устанавливает исходный ракурс и подключает управление камерой мышью.
+     */
     Flight3D() {
         resetView();
         setBackground(SKY);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setToolTipText("Перетаскивание — вращение, колесо — масштаб, двойной щелчок — сброс вида");
         MouseAdapter mouse = new MouseAdapter() {
+            /**
+             * Запоминает начальную точку перетаскивания при нажатии кнопки мыши.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override public void mousePressed(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e)) drag = e.getPoint();
             }
+            /**
+             * Изменяет ракурс по смещению указателя и обновляет проекцию.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override public void mouseDragged(MouseEvent e) {
                 if (drag == null) return;
                 yaw += (drag.x - e.getX()) * .009;
@@ -47,10 +65,25 @@ final class Flight3D extends JPanel {
                 drag = e.getPoint();
                 invalidateView();
             }
+            /**
+             * Завершает перетаскивание и освобождает захват указателя.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override public void mouseReleased(MouseEvent e) { drag = null; }
+            /**
+             * Двойным щелчком возвращает исходный ракурс и масштаб пролёта.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) resetView();
             }
+            /**
+             * Меняет увеличение трёхмерной сцены вращением колеса.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override public void mouseWheelMoved(MouseWheelEvent e) {
                 e.consume();
                 zoom = max(.24, min(3, zoom * pow(1.13, -e.getPreciseWheelRotation())));
@@ -62,6 +95,9 @@ final class Flight3D extends JPanel {
         addMouseWheelListener(mouse);
     }
 
+    /**
+     * Восстанавливает начальные углы наблюдения и масштаб сцены.
+     */
     void resetView() {
         yaw = -.38;
         elevation = .41;
@@ -69,6 +105,9 @@ final class Flight3D extends JPanel {
         invalidateView();
     }
 
+    /**
+     * Переключает камеру на вид из зенита с полным обзором.
+     */
     void overhead() {
         yaw = 0;
         elevation = PI / 2;
@@ -76,11 +115,22 @@ final class Flight3D extends JPanel {
         invalidateView();
     }
 
+    /**
+     * Сбрасывает кэш проекции и запрашивает перерисовку.
+     */
     private void invalidateView() {
         background = null;
         repaint();
     }
 
+    /**
+     * Передаёт сцене момент пролёта и число завершённых измерений для очередного кадра.
+     *
+     * @param m модель текущего сеанса сглаживания
+     * @param t момент времени от начала измерений, с
+     * @param count количество отсчётов
+     * @param measuring true для подсветки луча в момент измерения
+     */
     void updateScene(SmoothingModel m, double t, int count, boolean measuring) {
         if (model != m) background = null;
         model = m;
@@ -94,7 +144,13 @@ final class Flight3D extends JPanel {
         repaint();
     }
 
-    /** Результаты показывают момент привязки, без таймера и новой реализации шума. */
+    /**
+     * Результаты показывают момент привязки, без таймера и новой реализации шума.
+     *
+     * @param input параметры текущего расчёта
+     * @param trajectory модель движения объекта
+     * @param anchorTime время привязки выбранной строки, с
+     */
     void showResult(InputData input, Trajectory.Orbital trajectory, double anchorTime) {
         if (orbit != trajectory || airborne != (input.getMeasurer() == InputData.Measurer.AIRBORNE)) background = null;
         orbit = trajectory;
@@ -106,12 +162,48 @@ final class Flight3D extends JPanel {
         repaint();
     }
 
+    /**
+     * Вектор в локальной системе координат Земли. Оси направлены на восток, в зенит и на юг. Операции
+     * создают новые векторы.
+     *
+     * @author ssv
+     */
     static final class Vec {
         final double x, y, z;
+        /**
+         * Задаёт три компоненты вектора в локальных осях сцены.
+         *
+         * @param x составляющая вдоль оси востока
+         * @param y составляющая вдоль оси зенита
+         * @param z координата вдоль направления на юг
+         */
         Vec(double x, double y, double z) { this.x = x; this.y = y; this.z = z; }
+        /**
+         * Меняет длину вектора, при отрицательном коэффициенте меняет также направление.
+         *
+         * @param a множитель всех компонент вектора
+         * @return новый вектор, умноженный на скаляр
+         */
         Vec mul(double a) { return new Vec(x * a, y * a, z * a); }
+        /**
+         * Складывает компоненты в общей системе координат сцены.
+         *
+         * @param b второй вектор
+         * @return покоординатная сумма двух векторов
+         */
         Vec plus(Vec b) { return new Vec(x + b.x, y + b.y, z + b.z); }
+        /**
+         * Проецирует один вектор на другой с учётом их длин.
+         *
+         * @param b второй вектор
+         * @return скалярное произведение векторов
+         */
         double dot(Vec b) { return x * b.x + y * b.y + z * b.z; }
+        /**
+         * Нормирует ненулевой вектор делением на его длину.
+         *
+         * @return единичный вектор того же направления, для нулевого вектора направление не определено
+         */
         Vec unit() { return mul(1 / sqrt(dot(this))); }
     }
 
@@ -119,12 +211,25 @@ final class Flight3D extends JPanel {
     static final double LATITUDE = 59.73, LONGITUDE = 30.09;
     static final Vec STATION = new Vec(0, 1, 0);
 
+    /**
+     * Отсчитывает угол вдоль орбиты от момента наибольшего сближения.
+     *
+     * @param orbit орбита аппарата
+     * @param t момент времени от начала измерений, с
+     * @return положение КА в локальных осях в единицах радиуса Земли
+     */
     static Vec position(Trajectory.Orbital orbit, double t) {
         double a = orbit.angularRate() * (t - orbit.closestApproachTime());
         double b = orbit.minCentralAngle();
         return new Vec(sin(a), cos(a) * cos(b), -cos(a) * sin(b)).mul(orbit.getOrbitRadius() / R);
     }
 
+    /**
+     * Ортографическая проекция пролёта для текущих размеров панели и положения наблюдателя. После
+     * поворота сцены пересоздаётся вместе с фоном.
+     *
+     * @author ssv
+     */
     final class Camera {
         final Vec right = new Vec(cos(yaw), 0, -sin(yaw));
         final Vec up = new Vec(-sin(yaw) * sin(elevation), cos(elevation), -cos(yaw) * sin(elevation));
@@ -146,17 +251,47 @@ final class Flight3D extends JPanel {
         // У модели DSN начало координат на оси подвеса, на 33,9 м выше фундамента.
         final double dishSize = max(20, min(131, scale * min(.098, .78*(radius-1))));
         final Vec pivot = airborne ? STATION : STATION.mul(1 + dishSize / scale * 33.9 / 70);
+        /**
+         * Проецирует точку на горизонтальную ось камеры.
+         *
+         * @param v точка в локальных координатах сцены
+         * @return абсцисса проекции в пикселях
+         */
         double x(Vec v) { return cx + scale * right.dot(v); }
+        /**
+         * Проецирует точку на вертикальную ось с отсчётом от верхнего края панели.
+         *
+         * @param v точка в локальных координатах сцены
+         * @return ордината проекции в пикселях
+         */
         double y(Vec v) { return cy - scale * up.dot(v); }
+        /**
+         * Исключает точки за ближней поверхностью Земли с учётом направления взгляда.
+         *
+         * @param v точка в локальных координатах сцены
+         * @return true для точки, не заслонённой земной сферой
+         */
         boolean visible(Vec v) {
             double z = eye.dot(v);
             return z >= 0 || v.dot(v) - z * z >= 1;
         }
+        /**
+         * Соединяет экранные проекции концов отрезка текущим пером.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param a начальная точка отрезка
+         * @param b второй вектор
+         */
         void line(Graphics2D g, Vec a, Vec b) {
             g.draw(new Line2D.Double(x(a), y(a), x(b), y(b)));
         }
     }
 
+    /**
+     * Рисует Землю, орбиту, измеритель и КА для текущего положения камеры в границах компонента.
+     *
+     * @param graphics контекст отрисовки Swing
+     */
     @Override protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         int w = getWidth(), h = getHeight();
@@ -218,14 +353,28 @@ final class Flight3D extends JPanel {
         g.dispose();
     }
 
+    /**
+     * Настраивает сглаживание и шрифт для отрисовки сцены.
+     *
+     * @param g контекст рисования текущего кадра
+     */
     private void prepare(Graphics2D g) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setFont(getFont().deriveFont(Font.PLAIN, getWidth() < 520 ? 13f : 15f));
     }
 
-    /** Маска суши в прямоугольной проекции. Координаты Natural Earth в сотых долях градуса. */
+    /**
+     * Маска суши в прямоугольной проекции. Координаты Natural Earth в сотых долях градуса.
+     *
+     * @author ssv
+     */
     private static final class Land {
         static final BufferedImage MAP = read();
+        /**
+         * Переводит контуры суши в маску для обратной проекции карты.
+         *
+         * @return растровая маска суши по контурам береговой линии
+         */
         static BufferedImage read() {
             BufferedImage map = new BufferedImage(2160, 1080, BufferedImage.TYPE_BYTE_BINARY);
             Path2D path = new Path2D.Double(Path2D.WIND_EVEN_ODD);
@@ -254,6 +403,13 @@ final class Flight3D extends JPanel {
         }
     }
 
+    /**
+     * Заполняет видимую полусферу по обратной проекции пикселей на карту.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param w ширина области в пикселях
+     * @param h высота области в пикселях
+     */
     private void earth(Graphics2D g, int w, int h) {
         Camera c = camera;
         g.setPaint(new GradientPaint(0, 0, new Color(0x061022), 0, h, new Color(0x153b63)));
@@ -296,8 +452,14 @@ final class Flight3D extends JPanel {
             }
         }
     }
-    /** Видимая измерителю часть сферы орбиты ограничена плоскостью y = entry.y.
-     * Для каждого луча учитываем оба пересечения, включая дальнюю сторону у горизонта. */
+    /**
+     * Видимая измерителю часть сферы орбиты ограничена плоскостью y = entry.y.
+     * Для каждого луча учитываем оба пересечения, включая дальнюю сторону у горизонта.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param radius радиус орбиты в единицах радиуса Земли
+     * @param entry радиус-вектор точки входа в зону видимости
+     */
     private void visibilityCap(Graphics2D g, double radius, Vec entry) {
         Camera c = camera;
         double rim = hypot(entry.x, entry.z);
@@ -380,11 +542,23 @@ final class Flight3D extends JPanel {
         g.draw(boundary);
     }
 
+    /**
+     * Переносит границу зоны с высоты орбиты на Землю с сохранением центрального угла.
+     *
+     * @param entry радиус-вектор точки входа в зону видимости
+     * @param angle угол поворота в радианах
+     * @return точка границы радиовидимости на единичной земной сфере
+     */
     static Vec groundBoundary(Vec entry, double angle) {
         double r = hypot(entry.x, entry.z);
         return new Vec(r*cos(angle), entry.y, r*sin(angle)).unit();
     }
 
+    /**
+     * Рисует орбитальную дугу, её наземную трассу и границу видимости.
+     *
+     * @param g контекст рисования текущего кадра
+     */
     private void orbit(Graphics2D g) {
         Camera c = camera;
         Trajectory.Orbital o = orbit;
@@ -446,6 +620,15 @@ final class Flight3D extends JPanel {
         g.draw(arc);
     }
 
+    /**
+     * Выводит надпись на контрастной подложке поверх сцены.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param text текст для отображения
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param ink цвет подписи
+     */
     private void caption(Graphics2D g, String text, int x, int y, Color ink) {
         FontMetrics fm = g.getFontMetrics();
         g.setColor(new Color(4, 16, 35, 190));
@@ -454,6 +637,13 @@ final class Flight3D extends JPanel {
         g.drawString(text,x,y);
     }
 
+    /**
+     * Дополняет сцену временем, дальностью и параметрами пролёта.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param w ширина области в пикселях
+     * @param h высота области в пикселях
+     */
     private void overlay(Graphics2D g, int w, int h) {
         g.setFont(g.getFont().deriveFont(Font.BOLD));
         String clock = "t = " + (model == null
@@ -475,6 +665,13 @@ final class Flight3D extends JPanel {
 
     private FlightMesh stationMesh, spacecraftMesh;
 
+    /**
+     * Ориентирует зеркало по направлению связи и рисует антенну с неподвижным основанием.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param sat радиус-вектор КА в единицах радиуса Земли
+     * @param direction направление оси зеркала на бортовую антенну
+     */
     private void antenna(Graphics2D g, Vec sat, Vec direction) {
         Camera c = camera;
         double x = c.x(STATION), y = c.y(STATION);
@@ -499,12 +696,23 @@ final class Flight3D extends JPanel {
         }
     }
 
-    /** Геометрия увеличенных моделей для рисунка. Не участвует в расчёте дальности. */
+    /**
+     * Геометрия увеличенных моделей для рисунка. Не участвует в расчёте дальности.
+     *
+     * @author ssv
+     */
     final class Link {
         final double size;
         final Vec[] axes;
         final Vec ground, onboard, direction;
 
+        /**
+         * Вычисляет ориентацию КА и обе точки подключения луча для текущего кадра.
+         *
+         * @param c камера с текущим масштабом и ориентацией
+         * @param sat радиус-вектор КА в единицах радиуса Земли
+         * @param time момент пролёта, с
+         */
         Link(Camera c, Vec sat, double time) {
             Trajectory.Orbital o = orbit;
             double b = o.minCentralAngle();

@@ -23,6 +23,8 @@ import java.util.Properties;
  * # способ вычисления динамической ошибки
  * error.mode = anchor
  * </pre>
+ *
+ * @author ssv
  */
 public final class Settings {
 
@@ -34,9 +36,17 @@ public final class Settings {
 
     private static Properties cache;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private Settings() {
     }
 
+    /**
+     * При первом обращении загружает настройки, последующие вызовы используют кэш.
+     *
+     * @return кэш настроек, при первом запросе заполняемый из файла
+     */
     private static synchronized Properties props() {
         if (cache == null) {
             cache = new Properties();
@@ -58,7 +68,11 @@ public final class Settings {
         cache = null;
     }
 
-    /** Путь к настроечному файлу или null, если его нет рядом с программой. */
+    /**
+     * Путь к настроечному файлу или null, если его нет рядом с программой.
+     *
+     * @return Путь к настроечному файлу или null, если его нет рядом с программой
+     */
     public static Path path() {
         for (String name : new String[] {FILE_NAME, FILE_NAME_ASCII}) {
             try {
@@ -88,6 +102,8 @@ public final class Settings {
      * Настроечным считается файл с расширением .properties, в котором есть
      * хотя бы одна из известных настроек: так посторонний файл настроек,
      * случайно оказавшийся рядом, за наш принят не будет.
+     *
+     * @return найденный путь к настройкам либо null
      */
     private static Path search() {
         Path dir = Paths.get("").toAbsolutePath();
@@ -123,12 +139,26 @@ public final class Settings {
         "item.c.anchor", "test.journal"
     };
 
-    /** Значение настройки или заданное значение по умолчанию. */
+    /**
+     * Значение настройки или заданное значение по умолчанию.
+     *
+     * @param key ключ свойства
+     * @param fallback значение при отсутствии настройки
+     * @return Значение настройки или заданное значение по умолчанию
+     */
     public static String get(String key, String fallback) {
         String v = props().getProperty(key);
         return v == null || v.trim().isEmpty() ? fallback : v.trim();
     }
 
+    /**
+     * Обновляет одно значение размера, сохраняя остальные строки настроек.
+     *
+     * @param text исходный текст файла настроек
+     * @param key ключ свойства
+     * @param value сохраняемый размер окна в пикселях
+     * @return текст настроек с заменённой или добавленной строкой размера окна
+     */
     private static String dimension(String text, String key, int value) {
         Matcher line = Pattern.compile("(?m)^[ \\t]*" + Pattern.quote(key)
                 + "(?:[ \\t]*[=:][ \\t]*|[ \\t]+).*?$").matcher(text);
@@ -138,7 +168,13 @@ public final class Settings {
         return text + (text.isEmpty() || text.endsWith("\n") ? "" : eol) + entry + eol;
     }
 
-    /** Меняются только размеры обычного окна. Сохраняем комментарии и остальные настройки. */
+    /**
+     * Меняются только размеры обычного окна. Сохраняем комментарии и остальные настройки.
+     *
+     * @param width ширина в пикселях
+     * @param height высота в пикселях
+     * @return true при успешном сохранении габаритов
+     */
     public static synchronized boolean saveWindowSize(int width, int height) {
         Path temp = null;
         try {
@@ -171,12 +207,19 @@ public final class Settings {
      * до первого запуска программы, открытым текстом (teacher.password).
      * Встроенного пароля нет: если не задан ни тот, ни другой, вход
      * преподавателя невозможен. Подробнее – в {@link TeacherPassword}.
+     *
+     * @return true при заданном пароле преподавателя
      */
     public static boolean isTeacherPasswordSet() {
         return teacherSecret() != null;
     }
 
-    /** Проверка пароля преподавателя. */
+    /**
+     * Проверка пароля преподавателя.
+     *
+     * @param entered введённое значение
+     * @return true при успешной проверке введённого пароля
+     */
     public static boolean checkTeacherPassword(String entered) {
         if (entered == null) {
             return false;
@@ -194,6 +237,8 @@ public final class Settings {
      * преподавателя, а если пароль ещё записан открытым текстом – он сам.
      * При смене пароля секрет меняется, и записи журнала становятся
      * недействительными. null – пароль не задан.
+     *
+     * @return значение для защиты записей журнала
      */
     public static String teacherSecret() {
         String hash = get(TeacherPassword.HASH_KEY, null);
@@ -209,6 +254,8 @@ public final class Settings {
      * настройкой error.mode. Допустимые значения: anchor (по умолчанию),
      * averaged, legacy; описание – в {@link ru.vka.upo.core.Processor.Mode}.
      * При незнакомом значении принимается anchor.
+     *
+     * @return режим расчёта ошибок по настройкам программы
      */
     public static ru.vka.upo.core.Processor.Mode errorMode() {
         String v = get("error.mode", "anchor").toLowerCase();
@@ -239,6 +286,8 @@ public final class Settings {
      *
      * При незнакомом значении принимается middle. На работу обучающегося
      * настройка не влияет: режим обработки он задаёт вручную сам.
+     *
+     * @return true для привязки к середине в пункте «в»
      */
     public static boolean anchorMiddleInItemC() {
         String v = get("item.c.anchor", "middle").trim().toLowerCase();
@@ -252,6 +301,8 @@ public final class Settings {
      * только по кнопке «Выход». При false окно открывается как обычное:
      * с заголовком, изменяемого размера, сворачиваемое и разворачиваемое,
      * закрываемое обычным способом.
+     *
+     * @return true для полноэкранного запуска
      */
     public static boolean fullScreen() {
         String v = get("window.fullscreen", "true").trim().toLowerCase();
@@ -269,6 +320,8 @@ public final class Settings {
      * которого строку можно занести в выбранный пункт задания без набора
      * вручную. Это предусмотрено для занятий, где важно успеть пройти все
      * четыре пункта, и для показа работы преподавателем.
+     *
+     * @return true при разрешённом переносе чисел из таблицы
      */
     public static boolean notebookTransfer() {
         String v = get("notebook.transfer", "false").trim().toLowerCase();
@@ -285,6 +338,8 @@ public final class Settings {
      * контроля нет в любом случае – это отдельная роль для проверочного
      * расчёта всех пунктов задания сразу, а не способ пропустить контроль
      * обучающемуся.
+     *
+     * @return true, если требуется входной контроль
      */
     public static boolean testEnabled() {
         String v = get("test.enabled", "true").trim().toLowerCase();
@@ -301,6 +356,8 @@ public final class Settings {
      * оценку к контролю повторно не допускается, пока преподаватель не
      * удалит его запись. При false журнал не ведётся, не читается и на
      * работу не влияет.
+     *
+     * @return true при включённом журнале
      */
     public static boolean journal() {
         String v = get("test.journal", "true").trim().toLowerCase();
@@ -336,6 +393,8 @@ public final class Settings {
      * На режимы {@link ru.vka.upo.core.Processor.Mode#AVERAGED} и {@link
      * ru.vka.upo.core.Processor.Mode#LEGACY} эта настройка не действует:
      * они воспроизводят прежнюю программу и по построению аналитические.
+     *
+     * @return true для статистического моделирования шума
      */
     public static boolean noiseMonteCarlo() {
         String v = get("noise.montecarlo", "false").trim().toLowerCase();
@@ -350,6 +409,8 @@ public final class Settings {
      * квадратического отклонения по N опытам составляет примерно
      * 1/√(2N)). При нечисловом или неположительном значении настройки
      * принимается значение по умолчанию.
+     *
+     * @return число реализаций для статистической оценки
      */
     public static int monteCarloTrials() {
         String v = get("noise.trials", "20000").trim();

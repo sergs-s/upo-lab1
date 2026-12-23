@@ -14,6 +14,8 @@ import java.util.Properties;
  * записей не ломают. Недопустимое значение (не число там, где ждётся число,
  * незнакомый признак) делает запись недействительной: {@link #read} бросает
  * {@link IllegalArgumentException}. Защита оценки – в {@link Journal}.
+ *
+ * @author ssv
  */
 public class JournalRecord {
 
@@ -33,106 +35,220 @@ public class JournalRecord {
     private InputData data = new InputData();
     private final Notebook notebook = new Notebook();
 
+    /**
+     * Возвращает фамилию и инициалы обучающегося.
+     *
+     * @return фамилия и инициалы из записи журнала
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * Задаёт фамилию и инициалы обучающегося.
+     *
+     * @param name фамилию и инициалы обучающегося или null для пустой строки
+     */
     public void setName(String name) {
         this.name = name == null ? "" : name;
     }
 
+    /**
+     * Возвращает обозначение учебной группы.
+     *
+     * @return обозначение учебной группы
+     */
     public String getGroup() {
         return group;
     }
 
+    /**
+     * Задаёт обозначение учебной группы.
+     *
+     * @param group обозначение учебной группы или null для пустой строки
+     */
     public void setGroup(String group) {
         this.group = group == null ? "" : group;
     }
 
+    /**
+     * Возвращает номер в списке группы с единицы.
+     *
+     * @return номер в списке группы с единицы
+     */
     public int getListNumber() {
         return listNumber;
     }
 
+    /**
+     * Задаёт номер в списке группы с единицы.
+     *
+     * @param listNumber номер обучающегося по списку с единицы
+     */
     public void setListNumber(int listNumber) {
         this.listNumber = listNumber;
     }
 
+    /**
+     * Возвращает номер назначенного варианта.
+     *
+     * @return номер назначенного варианта
+     */
     public int getVariantNumber() {
         return variantNumber;
     }
 
+    /**
+     * Задаёт номер назначенного варианта.
+     *
+     * @param variantNumber номер назначенного варианта
+     */
     public void setVariantNumber(int variantNumber) {
         this.variantNumber = variantNumber;
     }
 
-    /** Время создания записи, мс от начала эпохи. */
+    /**
+     * Время создания записи, мс от начала эпохи.
+     *
+     * @return время создания записи в миллисекундах от начала эпохи Unix
+     */
     public long getCreated() {
         return created;
     }
 
+    /**
+     * Задаёт время создания записи в миллисекундах от начала эпохи Unix.
+     *
+     * @param created время создания записи в миллисекундах от начала эпохи Unix
+     */
     public void setCreated(long created) {
         this.created = created;
     }
 
-    /** Время последнего изменения записи, мс от начала эпохи. */
+    /**
+     * Время последнего изменения записи, мс от начала эпохи.
+     *
+     * @return время последнего изменения в миллисекундах от начала эпохи Unix
+     */
     public long getModified() {
         return modified;
     }
 
+    /**
+     * Задаёт время последнего изменения в миллисекундах от начала эпохи Unix.
+     *
+     * @param modified время последней правки в миллисекундах от начала эпохи Unix
+     */
     public void setModified(long modified) {
         this.modified = modified;
     }
 
+    /**
+     * Возвращает число правильных ответов, null при отсутствии оценки.
+     *
+     * @return число правильных ответов или null, если оценка не записана
+     */
     public Integer getScore() {
         return score;
     }
 
+    /**
+     * Задаёт число правильных ответов, null при отсутствии оценки.
+     * Отсутствие оценки не означает неудовлетворительного результата.
+     *
+     * @param score оценка или null до завершения контроля
+     */
     public void setScore(Integer score) {
         this.score = score;
     }
 
-    /** Пройден ли входной контроль с положительной оценкой. */
+    /**
+     * Пройден ли входной контроль с положительной оценкой.
+     *
+     * @return true только для существующей оценки не ниже проходного балла
+     */
     public boolean isPassed() {
         return score != null && score >= QuestionBank.PASS_MARK;
     }
 
-    /** Получена ли неудовлетворительная оценка. */
+    /**
+     * Получена ли неудовлетворительная оценка.
+     *
+     * @return true для сохранённой неудовлетворительной оценки
+     */
     public boolean isFailed() {
         return score != null && score < QuestionBank.PASS_MARK;
     }
 
+    /**
+     * Возвращает идентификатор экрана для продолжения работы.
+     *
+     * @return обозначение страницы для восстановления следующего входа
+     */
     public String getScreen() {
         return screen;
     }
 
+    /**
+     * Задаёт идентификатор экрана для продолжения работы.
+     *
+     * @param screen true для экранного представления, false для автономного вывода
+     */
     public void setScreen(String screen) {
         this.screen = screen == null ? "" : screen;
     }
 
+    /**
+     * Возвращает исходные данные расчёта.
+     *
+     * @return параметры, принадлежащие записи журнала
+     */
     public InputData getData() {
         return data;
     }
 
+    /**
+     * Копирует параметры в запись журнала. Для null создаёт исходный набор по умолчанию.
+     *
+     * @param data параметры для копирования либо null для значений по умолчанию
+     */
     public void setData(InputData data) {
         this.data = data == null ? new InputData() : data.clone();
     }
 
-    /** Рабочая тетрадь записи (своя копия, с тетрадью программы не связана). */
+    /**
+     * Рабочая тетрадь записи (своя копия, с тетрадью программы не связана).
+     *
+     * @return тетрадь, принадлежащая записи журнала
+     */
     public Notebook getNotebook() {
         return notebook;
     }
 
-    /** Ключ обучающегося: фамилия с инициалами и группа (см. {@link Journal#key}). */
+    /**
+     * Ключ обучающегося: фамилия с инициалами и группа (см. {@link Journal#key}).
+     *
+     * @return нормализованный ключ обучающегося по фамилии и группе
+     */
     public String key() {
         return Journal.key(name, group);
     }
 
-    /** Переписывает в запись содержимое тетради. */
+    /**
+     * Переписывает в запись содержимое тетради.
+     *
+     * @param source тетрадь, из которой копируется работа
+     */
     public void setNotebook(Notebook source) {
         copy(source, notebook);
     }
 
-    /** Переписывает содержимое одной тетради в другую. */
+    /**
+     * Переписывает содержимое одной тетради в другую.
+     *
+     * @param from исходная тетрадь
+     * @param to тетрадь для заполнения
+     */
     public static void copy(Notebook from, Notebook to) {
         to.setChosenDegree(from.getChosenDegree());
         for (Notebook.Item item : Notebook.Item.values()) {
@@ -147,6 +263,12 @@ public class JournalRecord {
         }
     }
 
+    /**
+     * Переносит в новую строку числа, режим опыта и отметку проверки.
+     *
+     * @param l исходная строка тетради
+     * @return независимая копия строки тетради с параметрами обработки
+     */
     private static Notebook.Line copy(Notebook.Line l) {
         Notebook.Line c = new Notebook.Line(l.getParameter());
         c.set(Notebook.Quantity.RANGE, l.getRangeDynamic(), l.getRangeRandom(), l.getRangeTotal());
@@ -158,6 +280,15 @@ public class JournalRecord {
         return c;
     }
 
+    /**
+     * Восстанавливает параметры обработки отдельно от условий движения.
+     *
+     * @param degree степень полинома m
+     * @param sampleSize число измерений N в выборке
+     * @param step шаг измерений Δt, с
+     * @param anchor номер отсчёта привязки M0 от 1 до N
+     * @return набор параметров обработки, восстановленный для строки
+     */
     private static InputData mode(int degree, int sampleSize, double step, int anchor) {
         InputData d = new InputData();
         d.setDegree(degree);
@@ -167,12 +298,20 @@ public class JournalRecord {
         return d;
     }
 
-    /** Число пунктов, заполненных настолько, чтобы строить график. */
+    /**
+     * Число пунктов, заполненных настолько, чтобы строить график.
+     *
+     * @return число готовых к построению пунктов
+     */
     public int readyCount() {
         return notebook.readyCount(data.getMeasured());
     }
 
-    /** Число пунктов с записанным (непустым) выводом. */
+    /**
+     * Число пунктов с записанным (непустым) выводом.
+     *
+     * @return Число пунктов с записанным (непустым) выводом
+     */
     public int conclusionCount() {
         int n = 0;
         for (Notebook.Item item : Notebook.Item.values()) {
@@ -185,7 +324,11 @@ public class JournalRecord {
 
     // ------------------------------------------------------------ запись
 
-    /** Все поля записи, кроме защищённой оценки, – в набор строк. */
+    /**
+     * Все поля записи, кроме защищённой оценки, – в набор строк.
+     *
+     * @param p свойства записи журнала
+     */
     public void write(Properties p) {
         p.setProperty("format", FORMAT);
         p.setProperty("student.name", name);
@@ -237,6 +380,13 @@ public class JournalRecord {
         }
     }
 
+    /**
+     * Записывает присутствующее числовое значение в свойства.
+     *
+     * @param p свойства записи журнала
+     * @param key ключ свойства
+     * @param v число или null при отсутствии значения
+     */
     private static void put(Properties p, String key, Double v) {
         if (v != null) {
             p.setProperty(key, String.valueOf(v));
@@ -249,6 +399,10 @@ public class JournalRecord {
      * Запись из набора строк (без проверки оценки – её проверяет журнал).
      *
      * @throws IllegalArgumentException недопустимое значение какого-либо поля
+     * Подлинность восстановленных данных проверяет журнал до их использования.
+     *
+     * @param p свойства записи журнала
+     * @return восстановленная запись обучающегося
      */
     public static JournalRecord read(Properties p) {
         if (!FORMAT.equals(p.getProperty("format"))) {
@@ -319,6 +473,15 @@ public class JournalRecord {
         return r;
     }
 
+    /**
+     * Проверяет наличие свойства до разбора значения.
+     *
+     * @param p свойства записи журнала
+     * @param key имя обязательного свойства
+     * @return текст обязательного поля записи
+     * @throws IllegalArgumentException если обязательное поле отсутствует или данные записи имеют
+     *     неверный формат
+     */
     private static String required(Properties p, String key) {
         String v = p.getProperty(key);
         if (v == null || v.trim().isEmpty()) {
@@ -327,15 +490,43 @@ public class JournalRecord {
         return v;
     }
 
+    /**
+     * Читает необязательное целочисленное поле из записи.
+     *
+     * @param p свойства записи журнала
+     * @param key ключ свойства
+     * @param fallback значение при отсутствии свойства
+     * @return целое значение свойства или заданная замена при отсутствии
+     * @throws NumberFormatException если значение не соответствует числовому формату
+     */
     private static int integer(Properties p, String key, int fallback) {
         String v = p.getProperty(key);
         return v == null ? fallback : Integer.parseInt(v.trim());
     }
 
+    /**
+     * Разбирает обязательное поле без потери разрядов времени записи.
+     *
+     * @param p свойства записи журнала
+     * @param key ключ свойства
+     * @return значение обязательного поля в диапазоне long
+     * @throws NumberFormatException если значение не соответствует числовому формату
+     */
     private static long longValue(Properties p, String key) {
         return Long.parseLong(required(p, key).trim());
     }
 
+    /**
+     * Отвергает NaN и бесконечности при восстановлении числовых данных.
+     *
+     * @param p свойства записи журнала
+     * @param key ключ свойства
+     * @param fallback значение при отсутствии свойства
+     * @return конечное число или запасное значение при отсутствии свойства
+     * @throws NumberFormatException если значение не соответствует числовому формату
+     * @throws IllegalArgumentException если обязательное поле отсутствует или данные записи имеют
+     *     неверный формат
+     */
     private static double real(Properties p, String key, double fallback) {
         String v = p.getProperty(key);
         if (v == null) {
@@ -348,6 +539,14 @@ public class JournalRecord {
         return d;
     }
 
+    /**
+     * Отличает незаполненную ячейку от введённого нуля.
+     *
+     * @param p свойства записи журнала
+     * @param key ключ свойства
+     * @return число из необязательного поля или null при его отсутствии
+     * @throws NumberFormatException если значение не соответствует числовому формату
+     */
     private static Double optional(Properties p, String key) {
         return p.getProperty(key) == null ? null : Double.valueOf(real(p, key, 0));
     }

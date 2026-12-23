@@ -20,14 +20,29 @@ import ru.vka.upo.model.InputData;
 import ru.vka.upo.model.Notebook;
 import ru.vka.upo.model.Settings;
 
-/** Проверка реальных панелей и диалогов с отключённым журналом во временной папке. */
+/**
+ * Проверка реальных панелей и диалогов с отключённым журналом во временной папке.
+ * Запускается только с ключом --isolated в рабочем каталоге без действующего журнала.
+ *
+ * @author ssv
+ */
 public final class IntervalScenario {
     private static int checks;
     private static Throwable failure;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private IntervalScenario() {
     }
 
+    /**
+     * Воспроизводит смену числа выборок и проверяет связанные экраны Swing на изолированных данных.
+     *
+     * @param args требуется один ключ --isolated для запуска во временном каталоге
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     * @throws IllegalStateException если каталог не изолирован или журнал включён
+     */
     public static void main(String[] args) throws Exception {
         if (args.length != 1 || !"--isolated".equals(args[0])) {
             Path dir = Files.createTempDirectory("interval-scenario");
@@ -64,6 +79,14 @@ public final class IntervalScenario {
         System.exit(failure == null ? 0 : 1);
     }
 
+    /**
+     * Фиксирует расположение панелей тетради в единой системе координат.
+     *
+     * @param notebook рабочая тетрадь обучающегося
+     * @return прямоугольники элементов тетради в общей системе координат для сравнения до и после
+     *     построения
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     */
     private static List<java.awt.Rectangle> notebookBounds(NotebookPanel notebook) throws Exception {
         SwingUtilities.getWindowAncestor(notebook).validate();
         List<java.awt.Rectangle> bounds = new java.util.ArrayList<>();
@@ -74,6 +97,13 @@ public final class IntervalScenario {
         return bounds;
     }
 
+    /**
+     * Прерывает сценарий при нарушении проверяемого условия.
+     *
+     * @param ok true при успешном выполнении проверки
+     * @param what наименование проверяемого условия
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void check(boolean ok, String what) {
         checks++;
         if (!ok) {
@@ -81,20 +111,48 @@ public final class IntervalScenario {
         }
     }
 
+    /**
+     * Читает внутреннее состояние формы для проверки без расширения её рабочего интерфейса.
+     *
+     * @param o объект проверяемой формы
+     * @param name имя поля в классе формы
+     * @return значение поля тестируемого объекта, полученное через отражение
+     * @throws Exception если не удалось найти элемент формы или обратиться к нему через отражение
+     */
     static Object field(Object o, String name) throws Exception {
         Field f = o.getClass().getDeclaredField(name);
         f.setAccessible(true);
         return f.get(o);
     }
 
+    /**
+     * Находит кнопку формы по имени и вызывает её действие.
+     *
+     * @param o объект проверяемой формы
+     * @param name имя элемента
+     * @throws Exception если не удалось найти элемент формы или обратиться к нему через отражение
+     */
     private static void click(Object o, String name) throws Exception {
         ((JButton) field(o, name)).doClick(0);
     }
 
+    /**
+     * Получает надпись из компонента по имени поля.
+     *
+     * @param o объект проверяемой формы
+     * @param name имя элемента
+     * @return текст метки формы для проверки подписи
+     * @throws Exception если не удалось найти элемент формы или обратиться к нему через отражение
+     */
     private static String label(Object o, String name) throws Exception {
         return ((JLabel) field(o, name)).getText();
     }
 
+    /**
+     * Выполняет в Swing переходы между вводом, результатами, тетрадью и сводкой.
+     *
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     */
     private static void run() throws Exception {
         MainFrame f = new MainFrame();
         f.setVisible(true);
@@ -197,6 +255,12 @@ public final class IntervalScenario {
         exitPosition(f);
     }
 
+    /**
+     * Проверяет неизменность положения кнопки выхода относительно правого нижнего угла.
+     *
+     * @param f главное окно проверяемого сеанса
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     */
     private static void exitPosition(MainFrame f) throws Exception {
         JButton exit = (JButton) field(f, "btnExit");
         java.awt.Point margin = null;
@@ -220,6 +284,15 @@ public final class IntervalScenario {
         System.out.println("Выход, отступы справа и снизу: " + margin);
     }
 
+    /**
+     * Проверяет расположение и доступность переходов текущей страницы.
+     *
+     * @param f главное окно проверяемого сеанса
+     * @param panel панель, с которой выполняется действие
+     * @param back имя кнопки возврата либо null
+     * @param forward имя кнопки перехода вперёд либо null
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     */
     private static void navigation(MainFrame f, Object panel, String back, String forward)
             throws Exception {
         f.validate();
@@ -235,6 +308,12 @@ public final class IntervalScenario {
         }
     }
 
+    /**
+     * Проверяет сформированный отчёт и отсутствие устаревшего номера строки.
+     *
+     * @param frame проверяемое главное окно
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     */
     private static void checkReport(MainFrame frame) throws Exception {
         Path file = Files.createTempFile(java.nio.file.Paths.get("."), "report-", ".docx");
         try {
@@ -252,6 +331,13 @@ public final class IntervalScenario {
         }
     }
 
+    /**
+     * Воспроизводит попытку переноса из указанной строки результатов в тетрадь.
+     *
+     * @param panel панель, с которой выполняется действие
+     * @param number номер исходной строки результатов
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     */
     private static void transfer(Object panel, int number) throws Exception {
         JTable table = (JTable) field(panel, "table");
         Object model = table.getModel();
@@ -262,6 +348,14 @@ public final class IntervalScenario {
         transfer.invoke(panel, Notebook.Item.B, row.invoke(model, number - 1));
     }
 
+    /**
+     * True при сохранении нового пароля.
+     *
+     * @param results панель результатов расчёта
+     * @param value новый шаг измерений в виде текста
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void change(Object results, String value) throws Exception {
         SwingUtilities.invokeLater(() -> {
             for (Window w : Window.getWindows()) {
@@ -289,6 +383,12 @@ public final class IntervalScenario {
         }
     }
 
+    /**
+     * Ищет диалог выбора файла при обходе дерева компонентов.
+     *
+     * @param c контейнер для обхода дочерних компонентов
+     * @return диалог выбора файла среди компонентов либо null
+     */
     private static JFileChooser chooser(Container c) {
         if (c instanceof JFileChooser) {
             return (JFileChooser) c;
@@ -304,6 +404,13 @@ public final class IntervalScenario {
         return null;
     }
 
+    /**
+     * Проверяет расчёт преподавателя и открытие сводки.
+     *
+     * @param f главное окно проверяемого сеанса
+     * @throws Exception при ошибке подготовки или выполнения сценария IntervalScenario в тестовой среде
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void teacher(MainFrame f) throws Exception {
         f.showCard(MainFrame.CARD_TEACHER);
         TeacherPanel teacher = (TeacherPanel) field(f, "teacherPanel");

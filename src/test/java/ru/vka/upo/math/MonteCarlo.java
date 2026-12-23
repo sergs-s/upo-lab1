@@ -19,11 +19,18 @@ import ru.vka.upo.model.InputData;
  * в момент привязки, и так много раз. Среднее по реализациям должно
  * сойтись к динамической ошибке, среднее квадратическое отклонение по
  * реализациям – к случайной.
+ *
+ * @author ssv
  */
 public final class MonteCarlo {
 
     private static final int TRIALS = 200000;
 
+    /**
+     * Печатает сравнение расчётных ошибок и результатов статистических испытаний.
+     *
+     * @param args аргументы командной строки не используются
+     */
     public static void main(String[] args) {
         System.out.println("Сверка формул с прямым моделированием, "
                 + TRIALS + " реализаций на режим");
@@ -44,6 +51,15 @@ public final class MonteCarlo {
         run("m=1, N=13, T=0,5, M0=7", 1, 13, 0.5, 7);
     }
 
+    /**
+     * Сопоставляет характеристики ошибок с результатами серии независимых реализаций шума.
+     *
+     * @param title подпись для отображения
+     * @param degree степень полинома m
+     * @param n число отсчётов N в выборке
+     * @param step шаг измерений Δt, с
+     * @param anchor номер отсчёта привязки M0 от 1 до N
+     */
     private static void run(String title, int degree, int n, double step, int anchor) {
         InputData d = new InputData();
         d.setInterval(180.0);
@@ -78,6 +94,13 @@ public final class MonteCarlo {
                 ersFormula, sd, rel(ersFormula, sd));
     }
 
+    /**
+     * Сравнивает результат серии испытаний с расчётной характеристикой в процентах.
+     *
+     * @param a первое сравниваемое значение
+     * @param b второе сравниваемое значение
+     * @return абсолютное отклонение в процентах от модуля первого числа с нижней границей 1e-12
+     */
     private static double rel(double a, double b) {
         double base = Math.max(Math.abs(a), 1e-12);
         return 100.0 * Math.abs(a - b) / base;

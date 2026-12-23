@@ -37,14 +37,47 @@ import java.awt.event.MouseEvent;
  * обработки, который обучающийся задал сам; никаких готовых зависимостей
  * ошибки от параметров режима здесь нет – их обучающийся добывает сам,
  * прогоняя режимы один за другим и занося числа в рабочую тетрадь.
+ *
+ * @author ssv
  */
 public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scrollable {
+    /**
+     * Определяет, должна ли страница занимать всю доступную ширину.
+     *
+     * @return true при согласовании ширины с видимой областью
+     */
     @Override public boolean getScrollableTracksViewportWidth() { return true; }
+    /**
+     * Определяет, требуется ли вертикальная прокрутка при текущем размере контейнера.
+     *
+     * @return true при согласовании высоты с видимой областью
+     */
     @Override public boolean getScrollableTracksViewportHeight() {
         return getParent() != null && getParent().getHeight() >= getMinimumSize().height;
     }
+    /**
+     * Предлагает начальный размер панели просмотра до размещения в окне.
+     *
+     * @return размер видимой области для начальной компоновки
+     */
     @Override public java.awt.Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+    /**
+     * Определяет смещение при прокрутке на одно деление.
+     *
+     * @param r видимая область компонента
+     * @param axis ориентация прокрутки Swing
+     * @param direction направление изменения, знак определяет сторону
+     * @return шаг прокрутки в пикселях
+     */
     @Override public int getScrollableUnitIncrement(java.awt.Rectangle r, int axis, int direction) { return 24; }
+    /**
+     * Определяет смещение при переходе на соседнюю страницу просмотра.
+     *
+     * @param r видимая область компонента
+     * @param axis ориентация прокрутки Swing
+     * @param direction направление изменения, знак определяет сторону
+     * @return смещение при постраничной прокрутке в пикселях
+     */
     @Override public int getScrollableBlockIncrement(java.awt.Rectangle r, int axis, int direction) {
         return Math.max(24, r.height - 24);
     }
@@ -84,6 +117,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     private Realization lastRealization;
     private ErrorRow lastRow;
 
+    /**
+     * Связывает таблицу ошибок с иллюстрациями и командами перехода к тетради.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     public ResultsPanel(MainFrame owner) {
         this.owner = owner;
         initComponents();
@@ -92,6 +130,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
     private final javax.swing.JLabel tableHeading = new javax.swing.JLabel();
 
+    /**
+     * Собирает содержимое формы и доступные команды перехода в одну страницу.
+     *
+     * @return контейнер страницы «Результаты» с отдельной навигационной панелью
+     */
     javax.swing.JPanel screen() {
         javax.swing.JPanel screen = ScreenLayout.page(this, btnBack, btnNotebook);
         removeAll();
@@ -121,12 +164,20 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         return screen;
     }
 
+    /**
+     * Настраивает компоненты и поведение формы после инициализации редактором NetBeans.
+     */
     private void customize() {
         table = new JTable(model);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setRowHeight(24);
         table.getTableHeader().setReorderingAllowed(false);
         table.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
+            /**
+             * Обновляет связанные иллюстрации при смене выделенной строки.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void valueChanged(ListSelectionEvent e) {
                 if (!e.getValueIsAdjusting()) {
@@ -140,11 +191,21 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         // от руки, как того требует смысл работы
         if (Settings.notebookTransfer()) {
             table.addMouseListener(new MouseAdapter() {
+                /**
+                 * Проверяет вызов меню переноса при нажатии кнопки мыши.
+                 *
+                 * @param e событие, вызвавшее обработчик Swing
+                 */
                 @Override
                 public void mousePressed(MouseEvent e) {
                     maybeShowMenu(e);
                 }
 
+                /**
+                 * Проверяет вызов меню переноса при отпускании кнопки мыши.
+                 *
+                 * @param e событие, вызвавшее обработчик Swing
+                 */
                 @Override
                 public void mouseReleased(MouseEvent e) {
                     maybeShowMenu(e);
@@ -153,6 +214,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
                 // вызов меню проверяется и при нажатии, и при отпускании:
                 // в разных системах признак вызова приходит с разными
                 // событиями (в Windows – при отпускании, в Linux – при нажатии)
+                /**
+                 * Открывает меню переноса при системном жесте контекстного меню.
+                 *
+                 * @param e событие, вызвавшее обработчик Swing
+                 */
                 private void maybeShowMenu(MouseEvent e) {
                     if (e.isPopupTrigger()) {
                         showTransferMenu(e);
@@ -165,6 +231,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         btnPictureSpeed.setFocusable(false);
         btnPictureSpeed.setToolTipText("Показать на рисунках дальность или радиальную скорость");
         btnPictureSpeed.addActionListener(new java.awt.event.ActionListener() {
+            /**
+             * Переключает отображаемую величину и обновляет рисунки результатов.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 btnPictureSpeed.setText(btnPictureSpeed.isSelected()
@@ -192,6 +263,9 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         lblWrite.setFont(lblWrite.getFont().deriveFont(Font.PLAIN, 15f));
     }
 
+    /**
+     * Обновляет заголовок панели пролёта с учётом выбранного режима.
+     */
     private void updateFlightTitle() {
         boolean onboard = data != null && data.getMeasurer() == InputData.Measurer.AIRBORNE;
         String title = onboard ? AIRBORNE_TITLE : GROUND_TITLE;
@@ -199,6 +273,13 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         geometryHeading.setToolTipText(title);
     }
 
+    /**
+     * Объединяет рисунок, заголовок и кнопки выбора ракурса.
+     *
+     * @param graph панель иллюстрации
+     * @param fitHeading заголовок графика аппроксимации
+     * @return панель иллюстрации с заголовком и управлением пролётом
+     */
     private JPanel flightPanel(JPanel graph, javax.swing.JLabel fitHeading) {
         ButtonGroup views = new ButtonGroup();
         views.add(flat);
@@ -258,6 +339,9 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     /**
      * Подсказка, какие числа выписывать в рабочую тетрадь: зависит от
      * измеряемых параметров. При измерении одной дальности текст прежний.
+     *
+     * @param measured состав измеряемых величин
+     * @return подсказка о переносе ошибок для выбранного состава измерений
      */
     private static String writeHint(InputData.Measured measured) {
         String what;
@@ -285,6 +369,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             + "При переносе привязки внутри выборки эти значения меняются. "
             + "Сравните их в начале, в середине и в конце интервала.";
 
+    /**
+     * Открывает график ошибок выбранной выборки в отдельном окне.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnErrorsActionPerformed(java.awt.event.ActionEvent evt) {
         if (lastRow == null) return;
         if (errorDialog == null) {
@@ -335,11 +424,20 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         errorDialog.toFront();
     }
 
+    /**
+     * При переходе к результатам обновляет таблицу и связанные рисунки.
+     */
     public void onShown() {
         flat.setSelected(true);
         reload(owner.getInputData(), "Выберите строку таблицы, чтобы увидеть эту выборку на графике");
     }
 
+    /**
+     * Пересчитывает таблицу и восстанавливает допустимое выделение после изменения режима.
+     *
+     * @param next новые условия для пересчёта
+     * @param status пояснение для строки состояния
+     */
     private void reload(InputData next, String status) {
         expand.setSelected(false);
         space.resetView();
@@ -385,6 +483,12 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         owner.setStatus(status);
     }
 
+    /**
+     * Формирует сводку условий текущего опыта над таблицей.
+     *
+     * @param d условия измерений и параметры обработки
+     * @return строка параметров обработки с длительностью усреднения
+     */
     private static String describe(InputData d) {
         return String.format(Locale.ROOT, "<html>Режим обработки: m = %d, "
                 + "N = %d, Δt = %s с, M0 = %d "
@@ -405,7 +509,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         render();
     }
 
-    /** Показывается ли на иллюстрациях радиальная скорость. */
+    /**
+     * Показывается ли на иллюстрациях радиальная скорость.
+     *
+     * @return true при показе радиальной скорости
+     */
     private boolean showsSpeed() {
         InputData.Measured m = data.getMeasured();
         if (m == InputData.Measured.VELOCITY) {
@@ -453,6 +561,8 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
      * m = 3, N = 49, Δt = 1 с, M0 = 25 подходит и под пункт б, и под пункт г).
      * Поэтому пункт выбирает обучающийся, а программа лишь помечает тот,
      * которому заданный режим отвечает по закреплённым параметрам.
+     *
+     * @param e событие, вызвавшее обработчик Swing
      */
     private void showTransferMenu(MouseEvent e) {
         int row = table.rowAtPoint(e.getPoint());
@@ -485,6 +595,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
                 mi.setFont(mi.getFont().deriveFont(Font.BOLD));
             }
             mi.addActionListener(new java.awt.event.ActionListener() {
+                /**
+                 * Переносит данные первой выборки в выбранный пункт тетради.
+                 *
+                 * @param ev событие выбора команды меню
+                 */
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent ev) {
                     transfer(item, r);
@@ -495,7 +610,12 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         menu.show(table, e.getX(), e.getY());
     }
 
-    /** Записываем только первую выборку того расчёта, для которого открыто меню. */
+    /**
+     * Записываем только первую выборку того расчёта, для которого открыто меню.
+     *
+     * @param item пункт исследования тетради
+     * @param r строка рассчитанных ошибок
+     */
     private void transfer(Notebook.Item item, ErrorRow r) {
         if (model.getRowCount() == 0 || model.row(0) != r) {
             owner.setStatus("Выберите первую строку текущей таблицы результатов.");
@@ -528,6 +648,9 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     /**
      * Числа строки, которые выписываются в тетрадь при текущих измеряемых
      * параметрах: «ERD = …, ERS = …, ER = …» и/или то же для скорости.
+     *
+     * @param r строка рассчитанных ошибок
+     * @return текст чисел выбранной строки для переноса
      */
     private String numbers(ErrorRow r) {
         StringBuilder sb = new StringBuilder();
@@ -546,6 +669,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         return sb.toString();
     }
 
+    /**
+     * Открывает форму исходных данных для следующего расчёта.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
         owner.showCard(MainFrame.CARD_INPUT);
     }
@@ -558,6 +686,8 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
      * Новые значения сразу передаются в поля экрана ввода данных
      * ({@link MainFrame#syncModeParams(InputData)}), поэтому при переходе
      * туда кнопкой «К вводу данных» там уже видны изменённые параметры.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
      */
     private void btnModeParamsActionPerformed(java.awt.event.ActionEvent evt) {
         if (data == null) {
@@ -570,6 +700,11 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         applyMode(updated);
     }
 
+    /**
+     * Применяет параметры обработки и обновляет результаты расчёта.
+     *
+     * @param updated изменённые параметры режима
+     */
     private void applyMode(InputData updated) {
         if (!Validation.isComputable(Validation.check(updated))) {
             owner.setStatus("Проверьте параметры режима обработки.");
@@ -580,19 +715,39 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
         reload(updated, "Параметры режима обработки изменены: таблица и графики пересчитаны.");
     }
 
+    /**
+     * Открывает сведения из теории.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnHelpActionPerformed(java.awt.event.ActionEvent evt) {
         HelpFrame.show(this);
     }
 
+    /**
+     * Открывает задание на лабораторную работу.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnTaskActionPerformed(java.awt.event.ActionEvent evt) {
         TaskFrame.show(this);
     }
 
+    /**
+     * Переходит от результатов расчёта к заполнению рабочей тетради.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnNotebookActionPerformed(java.awt.event.ActionEvent evt) {
         owner.showCard(MainFrame.CARD_NOTEBOOK);
     }
 
-    /** Число в удобном для чтения виде: без лишних нулей. */
+    /**
+     * Число в удобном для чтения виде: без лишних нулей.
+     *
+     * @param v числовое значение для преобразования
+     * @return текстовое представление числа для вывода
+     */
     private static String num(double v) {
         if (Double.isNaN(v) || Double.isInfinite(v)) {
             return "–";
@@ -614,6 +769,8 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
      * постоянная составляющая полинома (α0) измерениями скорости не
      * определяется, и ошибки дальности получаются бесконечными. Поэтому
      * в этом случае столбцы дальности не показываются.
+     *
+     * @author ssv
      */
     private static class Model extends AbstractTableModel {
 
@@ -626,12 +783,21 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
 
         private List<ErrorRow> rows;
 
+        /**
+         * Заменяет набор строк и уведомляет таблицу об изменении данных.
+         *
+         * @param rows строки таблицы в порядке вывода
+         */
         void setRows(List<ErrorRow> rows) {
             this.rows = rows;
             fireTableDataChanged();
         }
 
-        /** Задаёт состав столбцов по измеряемым параметрам. */
+        /**
+         * Задаёт состав столбцов по измеряемым параметрам.
+         *
+         * @param measured измеряемые величины текущего опыта
+         */
         void setMeasured(InputData.Measured measured) {
             int[] next = measured == InputData.Measured.VELOCITY
                     ? new int[] {0, 1, 5, 6, 7}
@@ -642,25 +808,54 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
             }
         }
 
+        /**
+         * Находит запись по индексу модели без преобразования номера видимой строки.
+         *
+         * @param i индекс с нуля
+         * @return запись модели по индексу строки таблицы
+         */
         ErrorRow row(int i) {
             return rows.get(i);
         }
 
+        /**
+         * Определяет число строк, доступных компоненту JTable.
+         *
+         * @return число строк модели таблицы
+         */
         @Override
         public int getRowCount() {
             return rows == null ? 0 : rows.size();
         }
 
+        /**
+         * Определяет число столбцов для текущего представления данных.
+         *
+         * @return число столбцов модели таблицы
+         */
         @Override
         public int getColumnCount() {
             return shown.length;
         }
 
+        /**
+         * Выбирает заголовок для указанной позиции в текущей модели.
+         *
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return подпись столбца таблицы
+         */
         @Override
         public String getColumnName(int c) {
             return COLUMNS[shown[c]];
         }
 
+        /**
+         * Сопоставляет индексы Swing с полями строки и готовит значение для вывода.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return номер, время либо ошибка с учётом видимых столбцов
+         */
         @Override
         public Object getValueAt(int r, int c) {
             ErrorRow e = rows.get(r);
@@ -678,9 +873,15 @@ public class ResultsPanel extends javax.swing.JPanel implements javax.swing.Scro
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * Создаёт компоненты формы «Результаты», задаёт компоновку и подключает события.
+     * Анонимные слушатели передают событие соответствующим обработчикам формы.
+     * {@link #btnModeParamsActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnErrorsActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnBackActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnHelpActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnTaskActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnNotebookActionPerformed(java.awt.event.ActionEvent)}.
+     * Код внутри защищённого блока заново формируется редактором NetBeans.
      */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

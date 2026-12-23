@@ -33,16 +33,26 @@ package ru.vka.upo.math;
  * Проверить разметку можно прямым счётом: при T<sub>К</sub> = 180 с,
  * Δt = 0,1 с способ прежней программы обязан дать 35,9; 71,8; 107,7; 143,6
  * и 179,5 с, а равномерный при N = 49 – 0; 43,8; 87,6; 131,4 и 175,2 с.
+ *
+ * @author ssv
  */
 public final class SampleWindows {
 
     public static final int MAX_ROWS = 5;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private SampleWindows() {
     }
 
-    /** Деление вместо умножения позволяет принять шаг, равный самому пределу.
+    /**
+     * Деление вместо умножения позволяет принять шаг, равный самому пределу.
      * Десятичная запись исходных данных учитывает, например, 0,3 / 3 = 0,1.
+     *
+     * @param interval длительность измерений Tизм, с
+     * @param gaps число промежутков между отсчётами
+     * @return предельный шаг в секундах с учётом округления на границе
      */
     private static double limit(double interval, long gaps) {
         double decimal = java.math.BigDecimal.valueOf(interval)
@@ -51,12 +61,28 @@ public final class SampleWindows {
         return Math.max(decimal, interval / gaps);
     }
 
+    /**
+     * Делит доступное время на N − 1 промежутков между отсчётами.
+     *
+     * @param interval длительность измерений Tизм, с
+     * @param n число отсчётов N в выборке
+     * @return наибольший допустимый шаг в секундах или NaN при неположительном интервале либо N меньше
+     *     двух
+     */
     public static double maxStep(double interval, int n) {
         return n >= 2 && Double.isFinite(interval) && interval > 0
                 ? limit(interval, n - 1L) : Double.NaN;
     }
 
-    /** Наибольшее k, для которого (kN − 1)Δt ≤ Tизм. Ноль означает запрет расчёта. */
+    /**
+     * Наибольшее k, для которого (kN − 1)Δt ≤ Tизм. Ноль означает запрет расчёта.
+     *
+     * @param interval длительность измерений Tизм, с
+     * @param n число отсчётов N в выборке
+     * @param step шаг измерений Δt, с
+     * @param maxRows верхняя граница числа выборок
+     * @return число выборок от нуля до maxRows, ноль при недопустимом шаге
+     */
     public static int count(double interval, int n, double step, int maxRows) {
         if (maxRows < 1 || !(step > 0 && step <= maxStep(interval, n))) {
             return 0;
@@ -69,6 +95,17 @@ public final class SampleWindows {
         return 1;
     }
 
+    /**
+     * Размещает крайние выборки у границ наблюдения, а промежуточные с одинаковым сдвигом. Между соседними
+     * выборками остаётся хотя бы один шаг.
+     *
+     * @param interval длительность измерений Tизм, с
+     * @param sampleSize число измерений N в выборке
+     * @param step шаг измерений Δt, с
+     * @param maxRows верхняя граница числа выборок
+     * @return начала непересекающихся выборок в секундах, единственная выборка центрируется
+     * @throws IllegalArgumentException если выборка не помещается в интервал измерений
+     */
     public static double[] uniform(double interval, int sampleSize, double step,
             int maxRows) {
         int rows = count(interval, sampleSize, step, maxRows);
@@ -94,6 +131,7 @@ public final class SampleWindows {
      * @param interval интервал измерений T<sub>К</sub>, с
      * @param step шаг измерений Δt, с
      * @param rows число выборок (строк таблицы)
+     * @return времена начала выборок в секундах по исторической схеме
      */
     public static double[] legacy(double interval, double step, int rows) {
         double[] starts = new double[rows];
@@ -118,6 +156,12 @@ public final class SampleWindows {
      * уже не считала. Запас составляет 1,2 интервала измерений и
      * отсчитывается по полной длине выборки N·Δt (не (N−1)Δt) – так это
      * определено в самой прежней программе.
+     *
+     * @param windowStart время первого отсчёта выборки, с
+     * @param interval длительность измерений Tизм, с
+     * @param sampleSize число измерений N в выборке
+     * @param step шаг измерений Δt, с
+     * @return true, если выполнено историческое ограничение на конец выборки
      */
     public static boolean fitsLegacyLimit(double windowStart, double interval,
             int sampleSize, double step) {
@@ -135,6 +179,11 @@ public final class SampleWindows {
      * при Δt = 0,01 с и M0 = 25 накопление даёт не ровно 0,24 с. Разница
      * невелика, но в таблицу моментов времени она входит, и без неё
      * построчное сравнение с прежней программой не сходится.
+     *
+     * @param windowStart время первого отсчёта выборки, с
+     * @param step шаг измерений Δt, с
+     * @param anchor номер отсчёта привязки M0 от 1 до N
+     * @return момент привязки по правилам исходной программы, с
      */
     public static double legacyAnchorTime(double windowStart, double step, int anchor) {
         float acc = (float) windowStart;
@@ -148,6 +197,11 @@ public final class SampleWindows {
     /**
      * Момент привязки внутри выборки в обычном отсчёте: начало выборки
      * плюс (M0 − 1) шагов, посчитанных умножением в двойной точности.
+     *
+     * @param windowStart время первого отсчёта выборки, с
+     * @param step шаг измерений Δt, с
+     * @param anchor номер отсчёта привязки M0 от 1 до N
+     * @return момент привязки с отсчётом M0 от единицы, с
      */
     public static double anchorTime(double windowStart, double step, int anchor) {
         return windowStart + (anchor - 1) * step;

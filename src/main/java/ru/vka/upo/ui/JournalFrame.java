@@ -40,6 +40,9 @@ import ru.vka.upo.model.Notebook;
  *
  * Поведение окна то же, что у {@link SummaryFrame}: один экземпляр,
  * главное окно на время показа недоступно.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class JournalFrame extends JFrame {
 
@@ -54,6 +57,12 @@ public class JournalFrame extends JFrame {
     private final JTable table = new JTable(model);
     private final JLabel head = new JLabel();
 
+    /**
+     * Создаёт окно просмотра и удаления записей переданного журнала.
+     *
+     * @param owner окно, управляющее показом формы
+     * @param journal журнал для просмотра и удаления записей
+     */
     private JournalFrame(Window owner, Journal journal) {
         super("Журнал обучающихся");
         this.journal = journal;
@@ -113,6 +122,7 @@ public class JournalFrame extends JFrame {
      * Показывает журнал. Если окно уже открыто, второй раз не создаётся.
      *
      * @param journal журнал программы или null, если он отключён настройкой
+     * @param parent компонент, относительно которого открывается окно
      */
     public static void show(Component parent, Journal journal) {
         if (journal == null) {
@@ -131,6 +141,11 @@ public class JournalFrame extends JFrame {
         final Window ownerFinal = owner;
         instance = new JournalFrame(owner, journal);
         instance.addWindowListener(new WindowAdapter() {
+            /**
+             * Освобождает ссылку на закрытое окно для последующего открытия.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void windowClosed(WindowEvent e) {
                 instance = null;
@@ -157,7 +172,12 @@ public class JournalFrame extends JFrame {
         }
     }
 
-    /** Окно без показа – для проверочных программ. */
+    /**
+     * Окно без показа – для проверочных программ.
+     *
+     * @param journal журнал для просмотра и удаления записей
+     * @return Окно без показа – для проверочных программ
+     */
     static JournalFrame createHidden(Journal journal) {
         return new JournalFrame(null, journal);
     }
@@ -176,11 +196,18 @@ public class JournalFrame extends JFrame {
                 + "не сохраняется.</html>");
     }
 
-    /** Число записей в таблице (для проверочных программ). */
+    /**
+     * Число записей в таблице (для проверочных программ).
+     *
+     * @return число строк таблицы в выбранном режиме
+     */
     int rowCount() {
         return model.getRowCount();
     }
 
+    /**
+     * Запрашивает подтверждение удаления отмеченных записей журнала.
+     */
     private void deleteSelected() {
         int[] rows = table.getSelectedRows();
         if (rows.length == 0) {
@@ -204,7 +231,11 @@ public class JournalFrame extends JFrame {
         deleteRecords(chosen);
     }
 
-    /** Удаляет заданные записи и перечитывает журнал. */
+    /**
+     * Удаляет заданные записи и перечитывает журнал.
+     *
+     * @param chosen выбранная степень полинома
+     */
     void deleteRecords(List<JournalRecord> chosen) {
         for (JournalRecord r : chosen) {
             journal.delete(r);
@@ -212,6 +243,9 @@ public class JournalFrame extends JFrame {
         reload();
     }
 
+    /**
+     * Запрашивает подтверждение очистки всех записей журнала.
+     */
     private void deleteAll() {
         int n = model.getRowCount();
         if (n == 0) {
@@ -229,11 +263,21 @@ public class JournalFrame extends JFrame {
         reload();
     }
 
+    /**
+     * Текст с экранированием специальных символов HTML.
+     *
+     * @param s исходная строка
+     * @return текст с экранированием специальных символов HTML
+     */
     private static String escape(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    /** Таблица записей журнала. */
+    /**
+     * Таблица записей журнала.
+     *
+     * @author ssv
+     */
     private static class Model extends AbstractTableModel {
 
         private static final long serialVersionUID = 1L;
@@ -245,35 +289,76 @@ public class JournalFrame extends JFrame {
 
         private List<JournalRecord> rows = new ArrayList<JournalRecord>();
 
+        /**
+         * Заменяет набор строк и уведомляет таблицу об изменении данных.
+         *
+         * @param rows строки таблицы в порядке вывода
+         */
         void setRows(List<JournalRecord> rows) {
             this.rows = rows;
             fireTableDataChanged();
         }
 
+        /**
+         * Находит запись по индексу модели без преобразования номера видимой строки.
+         *
+         * @param i индекс с нуля
+         * @return запись модели по индексу строки таблицы
+         */
         JournalRecord row(int i) {
             return rows.get(i);
         }
 
+        /**
+         * Определяет число строк, доступных компоненту JTable.
+         *
+         * @return число строк модели таблицы
+         */
         @Override
         public int getRowCount() {
             return rows.size();
         }
 
+        /**
+         * Определяет число столбцов для текущего представления данных.
+         *
+         * @return число столбцов модели таблицы
+         */
         @Override
         public int getColumnCount() {
             return NAMES.length;
         }
 
+        /**
+         * Выбирает заголовок для указанной позиции в текущей модели.
+         *
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return подпись столбца таблицы
+         */
         @Override
         public String getColumnName(int c) {
             return NAMES[c];
         }
 
+        /**
+         * Проверяет возможность изменения ячейки пользователем.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return false для всех ячеек таблицы, доступной только для чтения
+         */
         @Override
         public boolean isCellEditable(int r, int c) {
             return false;
         }
 
+        /**
+         * Сопоставляет индексы Swing с полями строки и готовит значение для вывода.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return данные записи для указанной колонки журнала
+         */
         @Override
         public Object getValueAt(int r, int c) {
             JournalRecord j = rows.get(r);

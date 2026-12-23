@@ -39,6 +39,9 @@ import javax.swing.WindowConstants;
  * восстанавливается штатной кнопкой в заголовке, как SummaryFrame и
  * HelpFrame. Ведёт себя как модальное: один экземпляр, главное окно
  * программы на время его показа недоступно.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class TaskFrame extends JFrame {
 
@@ -57,6 +60,11 @@ public class TaskFrame extends JFrame {
      */
     private boolean fullScreenOwner;
 
+    /**
+     * Создаёт окно задания с пояснениями и образцами таблиц.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     private TaskFrame(Window owner) {
         super("Задание на лабораторную работу");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -114,6 +122,8 @@ public class TaskFrame extends JFrame {
     /**
      * Показывает задание. Если оно уже открыто, второй раз не создаётся –
      * уже открытое окно просто выводится на передний план.
+     *
+     * @param parent компонент, относительно которого открывается окно
      */
     public static void show(Component parent) {
         Window owner = SwingUtilities.getWindowAncestor(parent);
@@ -124,6 +134,11 @@ public class TaskFrame extends JFrame {
         final Window ownerFinal = owner;
         instance = new TaskFrame(owner);
         instance.addWindowListener(new WindowAdapter() {
+            /**
+             * Освобождает ссылку на закрытое окно для последующего открытия.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void windowClosed(WindowEvent e) {
                 instance = null;
@@ -160,6 +175,9 @@ public class TaskFrame extends JFrame {
         }
     }
 
+    /**
+     * Открывает подготовленную страницу во внешнем браузере.
+     */
     private void openInBrowser() {
         try {
             Path page = figures().resolve("Задание на лабораторную работу.html");
@@ -178,7 +196,12 @@ public class TaskFrame extends JFrame {
         }
     }
 
-    /** Временная папка с эскизом графика. */
+    /**
+     * Временная папка с эскизом графика.
+     *
+     * @return Временная папка с эскизом графика
+     * @throws IOException при ошибке чтения или записи файла для TaskFrame
+     */
     private static synchronized Path figures() throws IOException {
         if (folder != null && Files.isDirectory(folder)) {
             return folder;
@@ -204,7 +227,13 @@ public class TaskFrame extends JFrame {
         return dir;
     }
 
-    /** Образец таблицы: шапка и пустые строки со значениями параметра. */
+    /**
+     * Образец таблицы: шапка и пустые строки со значениями параметра.
+     *
+     * @param parameter исследуемый параметр пункта
+     * @param values значения исследуемого параметра
+     * @return строки фактических выборок в порядке времени
+     */
     private static String table(String parameter, String[] values) {
         StringBuilder sb = new StringBuilder(
                 "<table border='1' cellspacing='0' cellpadding='4' width='96%'>"
@@ -219,6 +248,12 @@ public class TaskFrame extends JFrame {
         return sb.append("</table>").toString();
     }
 
+    /**
+     * Готовит страницу задания для встроенного просмотра.
+     *
+     * @return разметка задания с подготовленными иллюстрациями
+     * @throws UncheckedIOException если не удалось подготовить временные файлы иллюстраций
+     */
     private static String html() {
         String base;
         try {

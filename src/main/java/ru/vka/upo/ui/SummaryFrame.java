@@ -64,6 +64,9 @@ import ru.vka.upo.model.Notebook;
  * есть переключатель «ошибки дальности / ошибки скорости», действующий
  * сразу на все четыре графика и таблицы: величины с разными единицами на
  * одном поле не совмещаются.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class SummaryFrame extends JFrame {
 
@@ -105,6 +108,11 @@ public class SummaryFrame extends JFrame {
     private final Map<Notebook.Item, Boolean> linear =
             new EnumMap<Notebook.Item, Boolean>(Notebook.Item.class);
 
+    /**
+     * Подготавливает окно преподавателя для сравнения графиков по пунктам работы.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     private SummaryFrame(Window owner) {
         super("Зависимости ошибок от параметров режима обработки");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -171,6 +179,11 @@ public class SummaryFrame extends JFrame {
      * Показывает окно с зависимостями по всем пунктам задания. Если оно уже
      * открыто, второй раз не создаётся – в уже открытом окне просто
      * обновляются графики и таблицы по переданным данным.
+     *
+     * @param parent компонент, относительно которого открывается окно
+     * @param base исходный набор условий до изменения режима
+     * @param mode режим расчёта ошибок
+     * @param middleInC true для привязки к середине выборки в пункте «в»
      */
     public static void show(Component parent, InputData base, Processor.Mode mode,
             boolean middleInC) {
@@ -184,6 +197,11 @@ public class SummaryFrame extends JFrame {
         instance = new SummaryFrame(owner);
         instance.updateData(base, mode, middleInC);
         instance.addWindowListener(new WindowAdapter() {
+            /**
+             * Освобождает ссылку на закрытое окно для последующего открытия.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void windowClosed(WindowEvent e) {
                 instance = null;
@@ -220,7 +238,13 @@ public class SummaryFrame extends JFrame {
         }
     }
 
-    /** Пересчитывает и перерисовывает содержимое окна по новым данным. */
+    /**
+     * Пересчитывает и перерисовывает содержимое окна по новым данным.
+     *
+     * @param base исходный набор условий до изменения режима
+     * @param mode режим расчёта ошибок
+     * @param middleInC true для привязки к середине выборки в пункте «в»
+     */
     private void updateData(InputData base, Processor.Mode mode, boolean middleInC) {
         this.base = base;
         this.mode = mode;
@@ -242,12 +266,20 @@ public class SummaryFrame extends JFrame {
         rebuild();
     }
 
-    /** Величины, ошибки которых оцениваются при текущих исходных данных. */
+    /**
+     * Величины, ошибки которых оцениваются при текущих исходных данных.
+     *
+     * @return Величины, ошибки которых оцениваются при текущих исходных данных
+     */
     private List<Notebook.Quantity> quantities() {
         return Notebook.Quantity.of(base == null ? null : base.getMeasured());
     }
 
-    /** Величина, по ошибкам которой построены графики и таблицы. */
+    /**
+     * Величина, по ошибкам которой построены графики и таблицы.
+     *
+     * @return Величина, по ошибкам которой построены графики и таблицы
+     */
     private Notebook.Quantity shown() {
         List<Notebook.Quantity> q = quantities();
         if (q.size() == 1) {
@@ -298,6 +330,11 @@ public class SummaryFrame extends JFrame {
      * Если ни одно сочетание параметров не удалось рассчитать (чего при
      * значениях из задания не бывает), остаётся степень 2 – та, что задана
      * в исходных данных по умолчанию.
+     *
+     * @param base исходный набор условий до изменения режима
+     * @param mode режим расчёта ошибок
+     * @param middleInC true для привязки к середине выборки в пункте «в»
+     * @return степень, выбранная по минимуму ошибки
      */
     private static int bestDegree(InputData base, Processor.Mode mode,
             boolean middleInC) {
@@ -324,6 +361,14 @@ public class SummaryFrame extends JFrame {
      * Первая строка таблицы результатов при заданном значении изменяемого
      * параметра или null, если такое сочетание параметров недопустимо
      * (например, объём выборки меньше числа коэффициентов полинома).
+     *
+     * @param base исходный набор условий до изменения режима
+     * @param mode режим расчёта ошибок
+     * @param item пункт исследования тетради
+     * @param value значение изменяемого параметра пункта
+     * @param degree степень полинома m
+     * @param middleInC true для привязки к середине выборки в пункте «в»
+     * @return первая строка ошибок или null при недопустимом сочетании параметров
      */
     private static ErrorRow compute(InputData base, Processor.Mode mode,
             Notebook.Item item, double value, int degree, boolean middleInC) {
@@ -336,7 +381,13 @@ public class SummaryFrame extends JFrame {
         }
     }
 
-    /** График и таблица одного пункта задания по ошибкам величины q. */
+    /**
+     * График и таблица одного пункта задания по ошибкам величины q.
+     *
+     * @param item пункт исследования тетради
+     * @param q исследуемая величина, дальность или скорость
+     * @return График и таблица одного пункта задания по ошибкам величины q
+     */
     private JPanel page(Notebook.Item item, Notebook.Quantity q) {
         boolean speed = q == Notebook.Quantity.SPEED;
         List<double[]> data = new ArrayList<double[]>();
@@ -417,7 +468,11 @@ public class SummaryFrame extends JFrame {
         return panel;
     }
 
-    /** Таблица одного пункта: значение параметра и три ошибки. */
+    /**
+     * Таблица одного пункта: значение параметра и три ошибки.
+     *
+     * @author ssv
+     */
     private static class Model extends AbstractTableModel {
 
         private static final long serialVersionUID = 1L;
@@ -426,22 +481,45 @@ public class SummaryFrame extends JFrame {
         private final Notebook.Quantity quantity;
         private final List<double[]> rows;
 
+        /**
+         * Связывает строки расчёта с выбранными пунктом и физической величиной.
+         *
+         * @param item пункт исследования тетради
+         * @param quantity величина, для которой построена таблица
+         * @param rows строки таблицы в порядке вывода
+         */
         Model(Notebook.Item item, Notebook.Quantity quantity, List<double[]> rows) {
             this.item = item;
             this.quantity = quantity;
             this.rows = rows;
         }
 
+        /**
+         * Определяет число строк, доступных компоненту JTable.
+         *
+         * @return число строк модели таблицы
+         */
         @Override
         public int getRowCount() {
             return rows.size();
         }
 
+        /**
+         * Определяет число столбцов для текущего представления данных.
+         *
+         * @return число столбцов модели таблицы
+         */
         @Override
         public int getColumnCount() {
             return 4;
         }
 
+        /**
+         * Выбирает заголовок для указанной позиции в текущей модели.
+         *
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return подпись столбца таблицы
+         */
         @Override
         public String getColumnName(int c) {
             switch (c) {
@@ -452,11 +530,24 @@ public class SummaryFrame extends JFrame {
             }
         }
 
+        /**
+         * Сопоставляет индексы Swing с полями строки и готовит значение для вывода.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return значение параметра или ошибки в формате сводки
+         */
         @Override
         public Object getValueAt(int r, int c) {
             return num(rows.get(r)[c]);
         }
 
+        /**
+         * Форматирует число для таблицы или пояснения без изменения исходного значения.
+         *
+         * @param v числовое значение для преобразования
+         * @return строка таблицы для числа, для неопределённой ошибки прочерк
+         */
         private static String num(double v) {
             if (Double.isNaN(v)) {
                 // ошибка скорости при m = 0 не определена

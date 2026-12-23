@@ -26,6 +26,8 @@ import ru.vka.upo.model.InputData;
  * производной полинома дальности либо, при измерении одной скорости, по
  * собственному полиному скорости (как в {@link Processor}); в момент
  * привязки они равны EVD и EVS.
+ *
+ * @author ssv
  */
 public class ErrorProfile {
 
@@ -39,6 +41,13 @@ public class ErrorProfile {
     /** Измеряется одна скорость: полином описывает саму скорость. */
     private final boolean velocityOnly;
 
+    /**
+     * Строит профиль ошибок на выбранном интервале усреднения по заданной траектории.
+     *
+     * @param data исходные параметры измерений и обработки
+     * @param trajectory модель движения объекта
+     * @param windowStart время первого отсчёта выборки, с
+     */
     public ErrorProfile(InputData data, Trajectory trajectory, double windowStart) {
         this.trajectory = trajectory;
         this.windowStart = windowStart;
@@ -90,7 +99,12 @@ public class ErrorProfile {
         this.covariance = lsq.covariance();
     }
 
-    /** Значение аппроксимирующего полинома по незашумлённым измерениям, м. */
+    /**
+     * Значение аппроксимирующего полинома по незашумлённым измерениям, м.
+     *
+     * @param t момент оценки в секундах
+     * @return Значение аппроксимирующего полинома по незашумлённым измерениям, м
+     */
     public double fitted(double t) {
         if (velocityOnly) {
             return Double.NaN;
@@ -98,12 +112,22 @@ public class ErrorProfile {
         return Polynomial.value(coeffs, (t - anchorTime) / scale);
     }
 
-    /** Динамическая ошибка в произвольный момент времени, м. */
+    /**
+     * Динамическая ошибка в произвольный момент времени, м.
+     *
+     * @param t момент оценки в секундах
+     * @return Динамическая ошибка в произвольный момент времени, м
+     */
     public double dynamic(double t) {
         return trajectory.range(t) - fitted(t);
     }
 
-    /** Среднее квадратическое отклонение оценки в произвольный момент, м. */
+    /**
+     * Среднее квадратическое отклонение оценки в произвольный момент, м.
+     *
+     * @param t момент оценки в секундах
+     * @return Среднее квадратическое отклонение оценки в произвольный момент, м
+     */
     public double random(double t) {
         if (velocityOnly) {
             return Double.NaN;
@@ -114,6 +138,9 @@ public class ErrorProfile {
     /**
      * Оценка радиальной скорости по незашумлённым измерениям, м/с; NaN, если
      * при полиноме дальности нулевой степени скорость не оценивается.
+     *
+     * @param t момент оценки в секундах
+     * @return оценка скорости по незашумлённым данным, м/с
      */
     public double speedFitted(double t) {
         double x = (t - anchorTime) / scale;
@@ -126,7 +153,12 @@ public class ErrorProfile {
         return Polynomial.derivative(coeffs, x) / scale;
     }
 
-    /** Динамическая ошибка оценивания скорости в произвольный момент, м/с. */
+    /**
+     * Динамическая ошибка оценивания скорости в произвольный момент, м/с.
+     *
+     * @param t момент оценки в секундах
+     * @return Динамическая ошибка оценивания скорости в произвольный момент, м/с
+     */
     public double speedDynamic(double t) {
         return trajectory.rangeRate(t) - speedFitted(t);
     }
@@ -136,6 +168,9 @@ public class ErrorProfile {
      * м/с: σ²(t) = gᵀ(t) K g(t), где g(t) – вектор производных степеней
      * нормированного времени, делённых на масштаб (при одной скорости –
      * сами степени).
+     *
+     * @param t момент оценки в секундах
+     * @return СКО оценки скорости в м/с
      */
     public double speedRandom(double t) {
         double x = (t - anchorTime) / scale;
@@ -161,7 +196,11 @@ public class ErrorProfile {
         return Math.sqrt(Math.max(v, 0.0));
     }
 
-    /** Наибольшее по модулю значение динамической ошибки на интервале, м. */
+    /**
+     * Наибольшее по модулю значение динамической ошибки на интервале, м.
+     *
+     * @return Наибольшее по модулю значение динамической ошибки на интервале, м
+     */
     public double maxDynamic() {
         double max = 0;
         int steps = 400;
@@ -172,14 +211,29 @@ public class ErrorProfile {
         return max;
     }
 
+    /**
+     * Возвращает начало выборки в секундах от начала измерений.
+     *
+     * @return начало выборки в секундах от начала измерений
+     */
     public double getWindowStart() {
         return windowStart;
     }
 
+    /**
+     * Возвращает время последнего отсчёта выборки в секундах.
+     *
+     * @return время последнего отсчёта выборки в секундах
+     */
     public double getWindowEnd() {
         return windowEnd;
     }
 
+    /**
+     * Возвращает момент привязки оценки в секундах.
+     *
+     * @return момент привязки оценки в секундах
+     */
     public double getAnchorTime() {
         return anchorTime;
     }

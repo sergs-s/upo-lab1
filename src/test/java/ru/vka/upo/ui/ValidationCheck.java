@@ -6,21 +6,48 @@ import javax.swing.SwingUtilities;
 import ru.vka.upo.model.InputData;
 import ru.vka.upo.model.Validation;
 
-/** Проверка числовых параметров и дополнительного окна без открытия экрана. */
+/**
+ * Проверка числовых параметров и дополнительного окна без открытия экрана.
+ * Запускается через main. Нарушение ожидаемого допуска останавливает проверку с AssertionError.
+ *
+ * @author ssv
+ */
 public final class ValidationCheck {
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private ValidationCheck() {
     }
 
+    /**
+     * Применяет тот же критерий допуска к расчёту, что и форма ввода.
+     *
+     * @param d условия измерений и параметры обработки
+     * @return true, если после проверки разрешён расчёт
+     */
     private static boolean valid(InputData d) {
         return Validation.isComputable(Validation.check(d));
     }
 
+    /**
+     * Прерывает сценарий при нарушении проверяемого условия.
+     *
+     * @param ok true при успешном выполнении проверки
+     * @param message описание нарушенного условия
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void check(boolean ok, String message) {
         if (!ok) {
             throw new AssertionError(message);
         }
     }
 
+    /**
+     * Проверяет границы числового ввода и разрешение расчёта при допустимых данных.
+     *
+     * @param args аргументы командной строки не используются
+     * @throws Exception при ошибке подготовки или выполнения сценария ValidationCheck в тестовой среде
+     */
     public static void main(String[] args) throws Exception {
         for (String property : new String[] {"Interval", "Step", "OrbitHeight",
                 "TrackDistance", "SigmaRange", "SigmaVelocity"}) {

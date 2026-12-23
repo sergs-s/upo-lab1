@@ -46,6 +46,9 @@ import javax.swing.WindowConstants;
  * восстанавливается штатной кнопкой в заголовке, как любое обычное окно
  * Windows. При этом ведёт себя как модальное: одновременно открыт только
  * один экземпляр, и на время его показа главное окно программы недоступно.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class HelpFrame extends JFrame {
 
@@ -94,6 +97,11 @@ public class HelpFrame extends JFrame {
      */
     private boolean fullScreenOwner;
 
+    /**
+     * Создаёт окно теории с иллюстрациями и возможностью открытия в браузере.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     private HelpFrame(Window owner) {
         super("Сведения из теории. Аппроксимация измерений методом наименьших квадратов");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -153,7 +161,11 @@ public class HelpFrame extends JFrame {
         }
     }
 
-    /** Открыта ли справка из программы, развёрнутой на весь экран. */
+    /**
+     * Открыта ли справка из программы, развёрнутой на весь экран.
+     *
+     * @return true для полноэкранного родительского окна
+     */
     boolean isFullScreenOwner() {
         return fullScreenOwner;
     }
@@ -161,6 +173,8 @@ public class HelpFrame extends JFrame {
     /**
      * Показывает справку. Если она уже открыта, второй раз не создаётся –
      * уже открытое окно просто выводится на передний план.
+     *
+     * @param parent компонент, относительно которого открывается окно
      */
     public static void show(Component parent) {
         Window owner = SwingUtilities.getWindowAncestor(parent);
@@ -171,6 +185,11 @@ public class HelpFrame extends JFrame {
         final Window ownerFinal = owner;
         instance = new HelpFrame(owner);
         instance.addWindowListener(new WindowAdapter() {
+            /**
+             * Освобождает ссылку на закрытое окно для последующего открытия.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void windowClosed(WindowEvent e) {
                 instance = null;
@@ -207,6 +226,9 @@ public class HelpFrame extends JFrame {
         }
     }
 
+    /**
+     * Открывает подготовленную страницу во внешнем браузере.
+     */
     private void openInBrowser() {
         try {
             Path page = files().resolve("Сведения из теории. МНК.html");
@@ -225,7 +247,12 @@ public class HelpFrame extends JFrame {
         }
     }
 
-    /** Временная папка с рисунками и формулами; создаётся один раз за сеанс. */
+    /**
+     * Временная папка с рисунками и формулами; создаётся один раз за сеанс.
+     *
+     * @return Временная папка с рисунками и формулами
+     * @throws IOException при ошибке чтения или записи файла для HelpFrame
+     */
     private static synchronized Path files() throws IOException {
         if (folder != null && Files.isDirectory(folder)) {
             return folder;
@@ -250,6 +277,11 @@ public class HelpFrame extends JFrame {
      * ровно вдвое. Крупный идёт в браузер и на печать, уменьшенный – в окно
      * программы: качественно уменьшенная копия читается заметно чётче, чем
      * та же картинка, сжатая средствами показа.
+     *
+     * @param dir каталог для файлов операции
+     * @param name имя элемента
+     * @param img растровое изображение
+     * @throws IOException при ошибке чтения или записи файла для HelpFrame
      */
     private static void write(Path dir, String name, BufferedImage img)
             throws IOException {
@@ -272,11 +304,22 @@ public class HelpFrame extends JFrame {
         smallFile.toFile().deleteOnExit();
     }
 
-    /** Имя уменьшенной копии. */
+    /**
+     * Имя уменьшенной копии.
+     *
+     * @param name имя элемента
+     * @return Имя уменьшенной копии
+     */
     private static String small(String name) {
         return name.replace(".png", "_1x.png");
     }
 
+    /**
+     * Базовый адрес ресурсов встроенной страницы теории.
+     *
+     * @return базовый адрес ресурсов встроенной страницы теории
+     * @throws UncheckedIOException если не удалось подготовить временные файлы иллюстраций
+     */
     private static String base() {
         try {
             return files().toUri().toString();
@@ -288,6 +331,10 @@ public class HelpFrame extends JFrame {
     /**
      * Формула отдельной строкой. В окне программы берётся уменьшенная копия
      * в натуральную величину – без пересчёта размера она не мылится.
+     *
+     * @param name имя элемента
+     * @param screen true для экранного представления, false для автономного вывода
+     * @return разметка формулы для выбранного представления
      */
     private static String f(String name, boolean screen) {
         String file = "f_" + name + (screen ? "_1x" : "") + ".png";
@@ -296,7 +343,14 @@ public class HelpFrame extends JFrame {
                 + (screen || w == null ? "" : " width='" + w + "'") + "></p>";
     }
 
-    /** Рисунок отдельной строкой. */
+    /**
+     * Рисунок отдельной строкой.
+     *
+     * @param name имя элемента
+     * @param width ширина в пикселях
+     * @param screen true для экранного представления, false для автономного вывода
+     * @return Рисунок отдельной строкой
+     */
     private static String pic(String name, int width, boolean screen) {
         return screen
                 ? "<p class='figure'><img src='" + base() + name + "_1x.png'></p>"
@@ -304,7 +358,12 @@ public class HelpFrame extends JFrame {
                         + width + "'></p>";
     }
 
-    /** Текст пособия; screen – набор для окна программы, иначе для браузера. */
+    /**
+     * Текст пособия; screen – набор для окна программы, иначе для браузера.
+     *
+     * @param screen true для экранного представления, false для автономного вывода
+     * @return Текст пособия
+     */
     private static String html(boolean screen) {
         int width = screen ? 660 : 760;
         String style = screen

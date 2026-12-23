@@ -64,6 +64,9 @@ import ru.vka.upo.core.Trajectory;
  *
  * Поведение окна то же, что у {@link SummaryFrame}: один экземпляр,
  * вызвавшее окно на время показа недоступно.
+ * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+ *
+ * @author ssv
  */
 public class SmoothingFrame extends JFrame {
 
@@ -145,6 +148,11 @@ public class SmoothingFrame extends JFrame {
         refreshFlight();
     });
 
+    /**
+     * Создаёт окно пошаговой демонстрации с графиками, таблицей и управлением воспроизведением.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     private SmoothingFrame(Window owner) {
         super("Сглаживание измерений дальности полиномом");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -307,7 +315,12 @@ public class SmoothingFrame extends JFrame {
         fitColumns();
     }
 
-    /** Открыто ли вызвавшее окно в полноэкранном режиме программы. */
+    /**
+     * Открыто ли вызвавшее окно в полноэкранном режиме программы.
+     *
+     * @param owner окно, управляющее показом формы
+     * @return true в полноэкранном режиме
+     */
     private static boolean isFullScreen(Window owner) {
         if (owner instanceof MainFrame) {
             return ((MainFrame) owner).isFullScreenMode();
@@ -318,6 +331,8 @@ public class SmoothingFrame extends JFrame {
     /**
      * Показывает окно. Если оно уже открыто, второй раз не создаётся –
      * открытое просто выводится на передний план.
+     *
+     * @param parent компонент, относительно которого открывается окно
      */
     public static void show(Component parent) {
         Window owner = SwingUtilities.getWindowAncestor(parent);
@@ -331,6 +346,11 @@ public class SmoothingFrame extends JFrame {
         final Window ownerFinal = owner;
         instance = new SmoothingFrame(owner);
         instance.addWindowListener(new WindowAdapter() {
+            /**
+             * Освобождает ссылку на закрытое окно для последующего открытия.
+             *
+             * @param e событие, вызвавшее обработчик Swing
+             */
             @Override
             public void windowClosed(WindowEvent e) {
                 if (instance != null) {
@@ -361,7 +381,12 @@ public class SmoothingFrame extends JFrame {
         }
     }
 
-    /** Окно без показа – для проверочных программ (снимки в BufferedImage). */
+    /**
+     * Окно без показа – для проверочных программ (снимки в BufferedImage).
+     *
+     * @param seed начальное состояние генератора для воспроизводимой реализации
+     * @return Окно без показа – для проверочных программ (снимки в BufferedImage)
+     */
     static SmoothingFrame createHidden(long seed) {
         SmoothingFrame f = new SmoothingFrame(null);
         f.seed = seed;
@@ -373,6 +398,7 @@ public class SmoothingFrame extends JFrame {
      * Делает заданное число тактов без таймера – для проверочных программ.
      *
      * @param fraction доля пути к следующему измерению после последнего такта
+     * @param ticks число шагов демонстрации
      */
     void advance(int ticks, double fraction) {
         for (int i = 0; i < ticks; i++) {
@@ -397,12 +423,20 @@ public class SmoothingFrame extends JFrame {
         refresh();
     }
 
-    /** Выбранная степень сглаживающего полинома: 0 или 1. */
+    /**
+     * Выбранная степень сглаживающего полинома: 0 или 1.
+     *
+     * @return степень полинома по числу коэффициентов
+     */
     private int degree() {
         return Math.max(0, cmbDegree.getSelectedIndex());
     }
 
-    /** Задаёт степень полинома, как выбор в списке, – для проверочных программ. */
+    /**
+     * Задаёт степень полинома, как выбор в списке, – для проверочных программ.
+     *
+     * @param degree 0 для постоянной аппроксимации, 1 для линейной
+     */
     void setDegree(int degree) {
         cmbDegree.setSelectedIndex(degree);
     }
@@ -489,7 +523,11 @@ public class SmoothingFrame extends JFrame {
         table.scrollRectToVisible(table.getCellRect(row, 0, true));
     }
 
-    /** Текущий момент (время модели движения): объект между измерениями. */
+    /**
+     * Текущий момент (время модели движения): объект между измерениями.
+     *
+     * @return Текущий момент (время модели движения): объект между измерениями
+     */
     private double now() {
         if (shown == 0) {
             return model.getEntry();
@@ -506,11 +544,18 @@ public class SmoothingFrame extends JFrame {
         lastFrame = System.nanoTime();
     }
 
-    /** Число участков, по которым уже построен полином. */
+    /**
+     * Число участков, по которым уже построен полином.
+     *
+     * @return Число участков, по которым уже построен полином
+     */
     private int smoothed() {
         return shown / SmoothingModel.SEGMENT;
     }
 
+    /**
+     * Обновляет выбранный вид пролёта по текущему времени демонстрации.
+     */
     private void refreshFlight() {
         if (spatial.isSelected()) {
             space.updateScene(model, now(), shown, flash);
@@ -519,6 +564,9 @@ public class SmoothingFrame extends JFrame {
         }
     }
 
+    /**
+     * Согласует рисунки и таблицу с текущим шагом измерений.
+     */
     private void refresh() {
         tableModel.fireTableDataChanged();
         stats.setText(statsText());
@@ -529,6 +577,9 @@ public class SmoothingFrame extends JFrame {
         updateButtons();
     }
 
+    /**
+     * Меняет доступность команд с учётом хода и паузы демонстрации.
+     */
     private void updateButtons() {
         boolean running = timer.isRunning();
         boolean done = shown >= SmoothingModel.COUNT;
@@ -537,7 +588,11 @@ public class SmoothingFrame extends JFrame {
         btnPause.setEnabled(running);
     }
 
-    /** Строка СКО по участкам: небольшая таблица на шесть участков. */
+    /**
+     * Строка СКО по участкам: небольшая таблица на шесть участков.
+     *
+     * @return Строка СКО по участкам: небольшая таблица на шесть участков
+     */
     private String statsText() {
         StringBuilder sb = new StringBuilder("<html><table cellspacing=0 cellpadding=1><tr><td>"
                 + "СКО по участку, м</td>");
@@ -562,6 +617,12 @@ public class SmoothingFrame extends JFrame {
 
     private static final DecimalFormat ONE = format("#,##0.0");
 
+    /**
+     * Настраивает разделители чисел для таблицы и подписей демонстрации.
+     *
+     * @param pattern шаблон десятичного формата
+     * @return формат чисел с русскими разделителями по заданному образцу
+     */
     private static DecimalFormat format(String pattern) {
         DecimalFormatSymbols s = new DecimalFormatSymbols(new Locale("ru"));
         s.setDecimalSeparator(',');
@@ -570,14 +631,24 @@ public class SmoothingFrame extends JFrame {
         return new DecimalFormat(pattern, s);
     }
 
-    /** Число с одним знаком после запятой, разряды через пробел. */
+    /**
+     * Число с одним знаком после запятой, разряды через пробел.
+     *
+     * @param v числовое значение для преобразования
+     * @return текстовое представление числа для вывода
+     */
     static String num(double v) {
         synchronized (ONE) {
             return ONE.format(v);
         }
     }
 
-    /** Время от входа в зону: «3 мин 12 с». */
+    /**
+     * Время от входа в зону: «3 мин 12 с».
+     *
+     * @param seconds длительность в секундах
+     * @return Время от входа в зону: «3 мин 12 с»
+     */
     static String minutes(double seconds) {
         long s = Math.round(seconds);
         return (s / 60) + " мин " + (s % 60) + " с";
@@ -589,16 +660,27 @@ public class SmoothingFrame extends JFrame {
      * Пролёт объекта через зону видимости: тот же чертёж, что на экране
      * результатов ({@link GeometryView}), с границами зоны видимости и
      * пройденными положениями объекта.
+     * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+     *
+     * @author ssv
      */
     private class FlightView extends JPanel {
 
         private static final long serialVersionUID = 1L;
 
+        /**
+         * Подготавливает поле плоской анимации пролёта.
+         */
         FlightView() {
             setBackground(SKY);
             setPreferredSize(new Dimension(360, 300));
         }
 
+        /**
+         * Рисует схему пролёта с отметками выполненных измерений в границах компонента.
+         *
+         * @param g0 исходный графический контекст компонента
+         */
         @Override
         protected void paintComponent(Graphics g0) {
             super.paintComponent(g0);
@@ -754,13 +836,30 @@ public class SmoothingFrame extends JFrame {
         }
     }
 
-    /** Центральный угол со знаком: до траверза объект слева, после – справа. */
+    /**
+     * Центральный угол со знаком: до траверза объект слева, после – справа.
+     *
+     * @param orb орбитальная модель движения
+     * @param t момент времени от начала измерений, с
+     * @return Центральный угол со знаком: до траверза объект слева, после – справа
+     */
     private static double signed(Trajectory.Orbital orb, double t) {
         double gamma = orb.centralAngle(t);
         return t < orb.closestApproachTime() ? -gamma : gamma;
     }
 
-    /** Надпись вида «Rизм = … км» с нижним индексом заданным цветом. */
+    /**
+     * Надпись вида «Rизм = … км» с нижним индексом заданным цветом.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param color цвет отрисовки
+     * @param head текст перед индексом
+     * @param sub текст нижнего индекса
+     * @param tail текст после индекса
+     * @param subFont шрифт индекса
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     */
     private static void drawIndexed(Graphics2D g, Color color, String head, String sub,
             String tail, Font subFont, float x, float y) {
         Font f = g.getFont();
@@ -777,6 +876,11 @@ public class SmoothingFrame extends JFrame {
     /**
      * Схематичный КА: корпус и две панели солнечных батарей, вытянутые
      * вдоль орбиты (angle – угол положения на дуге, от вертикали).
+     *
+     * @param g0 исходный графический контекст компонента
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param angle угол поворота в радианах
      */
     private static void drawSpacecraft(Graphics2D g0, double x, double y, double angle) {
         Graphics2D g = (Graphics2D) g0.create();
@@ -814,6 +918,11 @@ public class SmoothingFrame extends JFrame {
     /**
      * Схематичная антенна-тарелка на опоре: зеркало и облучатель
      * повёрнуты по направлению dir (радианы, как у atan2) на объект.
+     *
+     * @param g0 исходный графический контекст компонента
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param dir направление на космический аппарат, рад
      */
     private static void drawDish(Graphics2D g0, double x, double y, double dir) {
         Graphics2D g = (Graphics2D) g0.create();
@@ -839,7 +948,15 @@ public class SmoothingFrame extends JFrame {
         g.dispose();
     }
 
-    /** Строка с уменьшением шрифта при нехватке места – как в GeometryView. */
+    /**
+     * Строка с уменьшением шрифта при нехватке места – как в GeometryView.
+     *
+     * @param g контекст рисования текущего кадра
+     * @param text текст для отображения
+     * @param x абсцисса в пикселях
+     * @param y ордината в пикселях
+     * @param maxWidth предельная ширина текста в пикселях
+     */
     private static void drawFitted(Graphics2D g, String text, int x, int y, int maxWidth) {
         Font f = g.getFont();
         Font use = f;
@@ -855,16 +972,30 @@ public class SmoothingFrame extends JFrame {
 
     // --------------------------------------------------------- график
 
-    /** Ход дальности: истинная кривая, измерения и отрезки полиномов. */
+    /**
+     * Ход дальности: истинная кривая, измерения и отрезки полиномов.
+     * Отображает точки по мере поступления измерений и полиномы только для завершённых участков.
+     * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+     *
+     * @author ssv
+     */
     private class RangeChart extends JPanel {
 
         private static final long serialVersionUID = 1L;
 
+        /**
+         * Задаёт исходный размер и фон графика дальности.
+         */
         RangeChart() {
             setBackground(Color.WHITE);
             setPreferredSize(new Dimension(360, 260));
         }
 
+        /**
+         * Рисует дальности, измерения и полиномы завершённых участков в границах компонента.
+         *
+         * @param g0 исходный графический контекст компонента
+         */
         @Override
         protected void paintComponent(Graphics g0) {
             super.paintComponent(g0);
@@ -1006,7 +1137,12 @@ public class SmoothingFrame extends JFrame {
         }
     }
 
-    /** Пересчёт координат графика в точки поля. */
+    /**
+     * Пересчёт координат графика в точки поля.
+     * Переводит значения осей в пиксели с обратным направлением вертикальной экранной оси.
+     *
+     * @author ssv
+     */
     private static final class Plot {
 
         private final double l;
@@ -1014,6 +1150,14 @@ public class SmoothingFrame extends JFrame {
         private final double r;
         private final double b;
 
+        /**
+         * Запоминает прямоугольник для перевода времени и дальности в экранные координаты.
+         *
+         * @param l левая граница в пикселях
+         * @param t верхняя граница области в пикселях
+         * @param r правая граница области в пикселях
+         * @param b нижняя граница области в пикселях
+         */
         Plot(double l, double t, double r, double b) {
             this.l = l;
             this.t = t;
@@ -1021,24 +1165,63 @@ public class SmoothingFrame extends JFrame {
             this.b = b;
         }
 
+        /**
+         * Абсцисса проекции в пикселях.
+         *
+         * @param v числовое значение для преобразования
+         * @param max верхняя граница шкалы
+         * @return абсцисса проекции в пикселях
+         */
         double x(double v, double max) {
             return sx(v, max, l, r);
         }
 
+        /**
+         * Ордината проекции в пикселях.
+         *
+         * @param v числовое значение для преобразования
+         * @param min нижняя граница шкалы
+         * @param max верхняя граница шкалы
+         * @return ордината проекции в пикселях
+         */
         double y(double v, double min, double max) {
             return sy(v, min, max, t, b);
         }
     }
 
+    /**
+     * Абсцисса точки на линейной шкале графика в пикселях.
+     *
+     * @param v числовое значение для преобразования
+     * @param max верхняя граница шкалы
+     * @param l левая граница в пикселях
+     * @param r правая граница в пикселях
+     * @return абсцисса точки на линейной шкале графика в пикселях
+     */
     private static double sx(double v, double max, double l, double r) {
         return l + (r - l) * v / max;
     }
 
+    /**
+     * Ордината точки на линейной шкале графика в пикселях.
+     *
+     * @param v числовое значение для преобразования
+     * @param min нижняя граница шкалы
+     * @param max верхняя граница шкалы
+     * @param t верхняя граница в пикселях
+     * @param b нижняя граница в пикселях
+     * @return ордината точки на линейной шкале графика в пикселях
+     */
     private static double sy(double v, double min, double max, double t, double b) {
         return b - (b - t) * (v - min) / (max - min);
     }
 
-    /** Круглый шаг сетки: 1, 2 или 5, умноженное на степень десяти. */
+    /**
+     * Круглый шаг сетки: 1, 2 или 5, умноженное на степень десяти.
+     *
+     * @param raw предварительный шаг шкалы
+     * @return Круглый шаг сетки: 1, 2 или 5, умноженное на степень десяти
+     */
     private static double niceStep(double raw) {
         double p = Math.pow(10, Math.floor(Math.log10(raw)));
         double f = raw / p;
@@ -1053,6 +1236,9 @@ public class SmoothingFrame extends JFrame {
      * же контекстом рисования, поэтому ничего не налезает и не обрезается;
      * нижние индексы набраны уменьшенным шрифтом со сдвигом вниз. Если
      * строка не помещается по ширине, шрифт уменьшается.
+     * Создавать компонент и изменять его состояние следует в потоке обработки событий Swing.
+     *
+     * @author ssv
      */
     private class FormulaPanel extends JPanel {
 
@@ -1066,11 +1252,17 @@ public class SmoothingFrame extends JFrame {
             "Полином 0-й степени:  R*(t) = α", "0", " (среднее измерений участка)"};
         private String[] current;
 
+        /**
+         * Резервирует область для записи полинома текущего участка.
+         */
         FormulaPanel() {
             setBackground(Color.WHITE);
             setPreferredSize(new Dimension(100, 54));
         }
 
+        /**
+         * Составляет запись полинома завершённого участка с учётом степени и обновляет рисунок.
+         */
         void update() {
             int s = smoothed();
             if (s == 0) {
@@ -1091,6 +1283,11 @@ public class SmoothingFrame extends JFrame {
             repaint();
         }
 
+        /**
+         * Рисует текущий полином с индексами коэффициентов в границах компонента.
+         *
+         * @param g0 исходный графический контекст компонента
+         */
         @Override
         protected void paintComponent(Graphics g0) {
             super.paintComponent(g0);
@@ -1109,7 +1306,13 @@ public class SmoothingFrame extends JFrame {
             g.dispose();
         }
 
-        /** Строка с нижними индексами; при нехватке места шрифт уменьшается. */
+        /**
+         * Строка с нижними индексами; при нехватке места шрифт уменьшается.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param runs фрагменты текста с чередованием основного шрифта и индексов
+         * @param baseline ордината базовой линии текста в пикселях
+         */
         private void drawLine(Graphics2D g, String[] runs, int baseline) {
             int room = getWidth() - 16;
             float size = SIZE;
@@ -1128,6 +1331,14 @@ public class SmoothingFrame extends JFrame {
             }
         }
 
+        /**
+         * Суммирует ширины фрагментов, учитывая уменьшенный шрифт индексов.
+         *
+         * @param g контекст рисования текущего кадра
+         * @param runs фрагменты текста с чередованием основного шрифта и индексов
+         * @param main основной шрифт подписи
+         * @return ширина формулы с учётом шрифтов основного текста и индексов в пикселях
+         */
         private double width(Graphics2D g, String[] runs, Font main) {
             Font sub = main.deriveFont(main.getSize2D() * 0.7f);
             double w = 0;
@@ -1152,7 +1363,12 @@ public class SmoothingFrame extends JFrame {
     private static final int COL_RESIDUAL = 7;
     private static final int COL_ERROR = 8;
 
-    /** Запись полинома участка s одной строкой: «R*(t) = α0, м» или «R*(t) = α0 ± α1·t, м». */
+    /**
+     * Запись полинома участка s одной строкой: «R*(t) = α0, м» или «R*(t) = α0 ± α1·t, м».
+     *
+     * @param s индекс участка с нуля
+     * @return запись полинома соответствующего участка
+     */
     private String polynomialText(int s) {
         double[] c = model.coefficients(s);
         if (c.length < 2) {
@@ -1190,11 +1406,18 @@ public class SmoothingFrame extends JFrame {
     /**
      * Таблица, в которой столбец «Полином» объединяет 10 строк участка:
      * поверх обычных ячеек рисуется одна общая ячейка с записью полинома.
+     *
+     * @author ssv
      */
     private class MergedTable extends JTable {
 
         private static final long serialVersionUID = 1L;
 
+        /**
+         * Подключает модель измерений к таблице с объединёнными ячейками полиномов.
+         *
+         * @param m модель измерений и сглаживания
+         */
         MergedTable(AbstractTableModel m) {
             super(m);
         }
@@ -1203,12 +1426,19 @@ public class SmoothingFrame extends JFrame {
          * Высота шапки – по самому высокому заголовку. Стандартная шапка
          * меряет только первый столбец с обычным отрисовщиком (здесь «№»
          * в одну строку) и срезала бы двухстрочные заголовки.
+         *
+         * @return заголовок таблицы с оформлением обозначений
          */
         @Override
         protected javax.swing.table.JTableHeader createDefaultTableHeader() {
             return new javax.swing.table.JTableHeader(columnModel) {
                 private static final long serialVersionUID = 1L;
 
+                /**
+                 * Вычисляет размер, требуемый для размещения содержимого.
+                 *
+                 * @return рекомендуемый размер компонента в пикселях
+                 */
                 @Override
                 public Dimension getPreferredSize() {
                     Dimension d = super.getPreferredSize();
@@ -1224,6 +1454,11 @@ public class SmoothingFrame extends JFrame {
             };
         }
 
+        /**
+         * Рисует таблицу с общей областью полинома для каждого участка в границах компонента.
+         *
+         * @param g0 исходный графический контекст компонента
+         */
         @Override
         protected void paintComponent(Graphics g0) {
             super.paintComponent(g0);
@@ -1266,7 +1501,12 @@ public class SmoothingFrame extends JFrame {
         }
     }
 
-    /** Таблица чисел: 60 строк, заполняются по мере измерений и сглаживания. */
+    /**
+     * Таблица чисел: 60 строк, заполняются по мере измерений и сглаживания.
+     * Учитывает число выполненных измерений, чтобы не раскрывать данные следующих тактов.
+     *
+     * @author ssv
+     */
     private class TableModel extends AbstractTableModel {
 
         private static final long serialVersionUID = 1L;
@@ -1283,20 +1523,42 @@ public class SmoothingFrame extends JFrame {
             red("R<sub>ист</sub> − R*, м")
         };
 
+        /**
+         * Выделяет в заголовке величины, неизвестные измерителю.
+         *
+         * @param s индекс участка с нуля
+         * @return заголовок с красным выделением недоступной измерителю величины
+         */
         private String red(String s) {
             return "<html><center><font color='#C0392B'>" + s + "</font></center></html>";
         }
 
+        /**
+         * Определяет число строк, доступных компоненту JTable.
+         *
+         * @return число строк модели таблицы
+         */
         @Override
         public int getRowCount() {
             return SmoothingModel.COUNT;
         }
 
+        /**
+         * Определяет число столбцов для текущего представления данных.
+         *
+         * @return число столбцов модели таблицы
+         */
         @Override
         public int getColumnCount() {
             return names.length;
         }
 
+        /**
+         * Выбирает заголовок для указанной позиции в текущей модели.
+         *
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return подпись столбца таблицы
+         */
         @Override
         public String getColumnName(int c) {
             if (c == COL_POLY) {
@@ -1307,11 +1569,25 @@ public class SmoothingFrame extends JFrame {
             return names[c];
         }
 
+        /**
+         * Проверяет возможность изменения ячейки пользователем.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return false для всех ячеек таблицы, доступной только для чтения
+         */
         @Override
         public boolean isCellEditable(int r, int c) {
             return false;
         }
 
+        /**
+         * Сопоставляет индексы Swing с полями строки и готовит значение для вывода.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return номер или значение наблюдения, пустая строка для ещё не показанных измерений
+         */
         @Override
         public Object getValueAt(int r, int c) {
             if (c == COL_NUMBER) {
@@ -1339,11 +1615,28 @@ public class SmoothingFrame extends JFrame {
         }
     }
 
-    /** Красный шрифт у неизвестных измерителю величин, полосы участков. */
+    /**
+     * Красный шрифт у неизвестных измерителю величин, полосы участков.
+     * Swing повторно использует один компонент для разных ячеек. Оформление выбирается при каждом
+     * запросе.
+     *
+     * @author ssv
+     */
     private static class Renderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;
 
+        /**
+         * Настраивает компонент визуализации для очередной ячейки.
+         *
+         * @param t таблица, запросившая оформление
+         * @param value отображаемое содержимое ячейки
+         * @param selected true для выделенной ячейки
+         * @param focus true при наличии фокуса в ячейке
+         * @param row индекс строки таблицы с нуля
+         * @param column индекс столбца таблицы с нуля
+         * @return компонент, подготовленный для вывода значения с учётом выделения и фокуса
+         */
         @Override
         public Component getTableCellRendererComponent(JTable t, Object value,
                 boolean selected, boolean focus, int row, int column) {

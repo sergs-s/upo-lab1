@@ -24,14 +24,26 @@ import java.nio.file.Path;
  * <pre>
  * java -cp target/classes:target/check ru.vka.upo.model.PasswordCheck
  * </pre>
+ *
+ * @author ssv
  */
 public final class PasswordCheck {
 
     private static int failures;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private PasswordCheck() {
     }
 
+    /**
+     * Проверяет смену пароля и перенос настроек в отдельных временных каталогах.
+     *
+     * @param args без аргументов запускается весь набор, первый аргумент задаёт дочерний сценарий
+     * @throws Exception если не удалось подготовить временный сеанс, обратиться к его данным или
+     *     выполнить проверяемое действие
+     */
     public static void main(String[] args) throws Exception {
         if (args.length > 0) {
             child(args[0]);
@@ -55,7 +67,13 @@ public final class PasswordCheck {
         System.exit(failures == 0 ? 0 : 1);
     }
 
-    /** Запускает эту же программу в отдельном процессе во временной папке. */
+    /**
+     * Запускает эту же программу в отдельном процессе во временной папке.
+     *
+     * @param scenario имя проверяемого сценария
+     * @throws Exception если не удалось подготовить временный сеанс, обратиться к его данным или
+     *     выполнить проверяемое действие
+     */
     private static void run(String scenario) throws Exception {
         Path dir = Files.createTempDirectory("password-check");
         if (!"create".equals(scenario)) {
@@ -93,7 +111,13 @@ public final class PasswordCheck {
         dir.toFile().delete();
     }
 
-    /** Дочерний процесс: сценарии с настроечным файлом в текущей папке. */
+    /**
+     * Дочерний процесс: сценарии с настроечным файлом в текущей папке.
+     *
+     * @param scenario имя проверяемого сценария
+     * @throws Exception если не удалось подготовить временный сеанс, обратиться к его данным или
+     *     выполнить проверяемое действие
+     */
     private static void child(String scenario) throws Exception {
         Path file = new File("settings.properties").toPath().toAbsolutePath();
         if ("migrate".equals(scenario)) {
@@ -132,6 +156,12 @@ public final class PasswordCheck {
         }
     }
 
+    /**
+     * Выводит результат проверки и учитывает неудачу в итоговом счётчике.
+     *
+     * @param what наименование проверяемого условия
+     * @param ok true при успешном выполнении проверки
+     */
     private static void check(String what, boolean ok) {
         System.out.println((ok ? "  так  " : "  НЕТ  ") + what);
         if (!ok) {

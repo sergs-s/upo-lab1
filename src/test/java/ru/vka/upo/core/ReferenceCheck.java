@@ -30,6 +30,8 @@ import ru.vka.upo.model.InputData;
  *       src/test/java/ru/vka/upo/core/ReferenceCheck.java
  * java -cp target/classes:target/check ru.vka.upo.core.ReferenceCheck путь/к/эталону.csv
  * </pre>
+ *
+ * @author ssv
  */
 public final class ReferenceCheck {
 
@@ -41,9 +43,17 @@ public final class ReferenceCheck {
      *  сказывается «пол» одинарной точности (около метра). */
     private static final double FLOOR = Double.parseDouble(System.getProperty("floor", "2"));
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private ReferenceCheck() {
     }
 
+    /**
+     * Данные для сопоставления с эталонным расчётом. Используются при проверке результатов программы.
+     *
+     * @author ssv
+     */
     private static final class Ref {
         int variant;
         String item;
@@ -61,6 +71,12 @@ public final class ReferenceCheck {
      */
     private static final Processor.Mode MODE = Processor.Mode.LEGACY;
 
+    /**
+     * Сверяет расчёт с таблицами исходной программы и печатает расхождения.
+     *
+     * @param args необязательный путь к CSV с эталонами
+     * @throws IOException при ошибке чтения или записи файла для ReferenceCheck
+     */
     public static void main(String[] args) throws IOException {
         Path file = Paths.get(args.length > 0 ? args[0]
                 : "Эталон_ЛР1_полные_таблицы.csv");
@@ -151,6 +167,13 @@ public final class ReferenceCheck {
                 checkedD, 100 * TOL_DYNAMIC, badD, 100 * worstD, worstDwhere);
     }
 
+    /**
+     * Нормирует модуль разности на модуль эталона с нижней границей 1e-12.
+     *
+     * @param got полученное значение
+     * @param ref эталонное значение
+     * @return относительное отклонение, для результата NaN возвращается 1
+     */
     private static double rel(double got, double ref) {
         if (Double.isNaN(got)) {
             return 1.0;
@@ -158,7 +181,12 @@ public final class ReferenceCheck {
         return Math.abs(got - ref) / Math.max(Math.abs(ref), 1e-12);
     }
 
-    /** Исходные данные расчёта, которому отвечает эталонная строка. */
+    /**
+     * Исходные данные расчёта, которому отвечает эталонная строка.
+     *
+     * @param f строка эталонной таблицы
+     * @return данные для воспроизведения эталона либо null для неизвестного пункта
+     */
     private static InputData setup(Ref f) {
         InputData d = VariantOf(f.variant);
         if (d == null) {
@@ -203,6 +231,12 @@ public final class ReferenceCheck {
         {10, 1000, 50}, {15, 800, 100}, {25, 600, 150}, {35, 400, 200}, {50, 300, 250}
     };
 
+    /**
+     * Подбирает исходные данные исторического варианта для контрольного расчёта.
+     *
+     * @param number номер варианта с единицы
+     * @return параметры варианта с заданным номером для сверки
+     */
     private static InputData VariantOf(int number) {
         if (number < 1 || number > LEGACY_VARIANTS.length) {
             return null;
@@ -219,6 +253,13 @@ public final class ReferenceCheck {
         return d;
     }
 
+    /**
+     * Разбирает эталонный файл по строкам вариантов и пунктов.
+     *
+     * @param file путь к файлу
+     * @return строки эталонной таблицы для сравнения
+     * @throws IOException при ошибке чтения или записи файла для ReferenceCheck
+     */
     private static List<Ref> read(Path file) throws IOException {
         List<Ref> list = new ArrayList<>();
         try (BufferedReader in = new BufferedReader(new InputStreamReader(
@@ -245,6 +286,12 @@ public final class ReferenceCheck {
         return list;
     }
 
+    /**
+     * Число из поля CSV либо NaN при ошибке преобразования.
+     *
+     * @param s исходная строка
+     * @return число из поля CSV либо NaN при ошибке преобразования
+     */
     private static double num(String s) {
         s = s.trim().replace(',', '.');
         try {

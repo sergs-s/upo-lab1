@@ -34,6 +34,8 @@ import ru.vka.upo.model.VariantTable;
  * Предусмотрен режим точного воспроизведения прежней программы: он нужен
  * на время отработки, для сверки с эталонными расчётами, и по её окончании
  * будет убран.
+ *
+ * @author ssv
  */
 public class TeacherPanel extends javax.swing.JPanel {
 
@@ -50,16 +52,29 @@ public class TeacherPanel extends javax.swing.JPanel {
     /** Исходные данные, заданные вручную, или null, если их не задавали. */
     private InputData manual;
 
+    /**
+     * Подготавливает выбор варианта и управление расчётами преподавателя.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     public TeacherPanel(MainFrame owner) {
         this.owner = owner;
         initComponents();
         customize();
     }
 
+    /**
+     * Собирает содержимое формы и доступные команды перехода в одну страницу.
+     *
+     * @return контейнер страницы «Режим преподавателя» с отдельной навигационной панелью
+     */
     javax.swing.JPanel screen() {
         return ScreenLayout.page(this, btnBack, btnInput);
     }
 
+    /**
+     * Настраивает компоненты и поведение формы после инициализации редактором NetBeans.
+     */
     private void customize() {
         DefaultComboBoxModel<Object> vm = new DefaultComboBoxModel<Object>();
         for (VariantTable.Variant v : VariantTable.variants()) {
@@ -99,6 +114,8 @@ public class TeacherPanel extends javax.swing.JPanel {
      * выборки и меняется вместе с N. Привязка к началу интервала усреднения
      * (M0 = 1) оставлена для сопоставления с прежней программой. Значение
      * при запуске берётся из настройки item.c.anchor (см. Settings).
+     *
+     * @author ssv
      */
     private enum AnchorC {
 
@@ -107,17 +124,31 @@ public class TeacherPanel extends javax.swing.JPanel {
 
         private final String title;
 
+        /**
+         * Закрепляет подпись элемента перечисления для списков выбора.
+         *
+         * @param title подпись для отображения
+         */
         AnchorC(String title) {
             this.title = title;
         }
 
+        /**
+         * Формирует подпись для отображения без изменения данных объекта.
+         *
+         * @return подпись текущего значения для списка выбора
+         */
         @Override
         public String toString() {
             return title;
         }
     }
 
-    /** Выбранная в списке привязка в пункте в): true – к середине выборки. */
+    /**
+     * Выбранная в списке привязка в пункте в): true – к середине выборки.
+     *
+     * @return Выбранная в списке привязка в пункте в): true – к середине выборки
+     */
     private boolean anchorMiddleInC() {
         return cmbAnchorC.getSelectedItem() != AnchorC.START;
     }
@@ -131,6 +162,8 @@ public class TeacherPanel extends javax.swing.JPanel {
      * Принимает исходные данные, заданные вручную на экране ввода: они
      * добавляются в список «Вариант» отдельной строкой и выбираются в нём,
      * так что расчёт всех пунктов и зависимости строятся именно по ним.
+     *
+     * @param d условия измерений и параметры обработки
      */
     public void setManualData(InputData d) {
         invalidateRows();
@@ -145,6 +178,8 @@ public class TeacherPanel extends javax.swing.JPanel {
     /**
      * Исходные данные для расчёта по выбранной строке списка «Вариант»
      * или null, если ничего не выбрано.
+     *
+     * @return параметры текущего выбора преподавателя
      */
     private InputData selectedData() {
         Object sel = cmbVariant.getSelectedItem();
@@ -157,12 +192,20 @@ public class TeacherPanel extends javax.swing.JPanel {
         return null;
     }
 
+    /**
+     * Сбрасывает устаревшие результаты преподавателя после изменения исходных данных.
+     */
     private void invalidateRows() {
         model.setRows(new ArrayList<Row>());
         scrTable.setViewportView(new javax.swing.JLabel("Нажмите «Рассчитать все пункты»"));
         lblCount.setText(" ");
     }
 
+    /**
+     * Проверяет исходные данные и запускает расчёт для выбранного режима.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnComputeActionPerformed(java.awt.event.ActionEvent evt) {
         InputData base = selectedData();
         if (base == null) {
@@ -219,6 +262,9 @@ public class TeacherPanel extends javax.swing.JPanel {
      * то, что они показывали, вынесено в заголовок группы. Полный плоский
      * вариант со всеми столбцами по-прежнему доступен через «Сохранить
      * в CSV» ({@link #model}).
+     *
+     * @param rows строки таблицы в порядке вывода
+     * @return панель результатов с группировкой по пунктам
      */
     private JPanel buildGroupedView(List<Row> rows) {
         JPanel panel = new JPanel();
@@ -267,7 +313,12 @@ public class TeacherPanel extends javax.swing.JPanel {
         return panel;
     }
 
-    /** Одна маленькая таблица группы: только сами ошибки, без столбцов группировки. */
+    /**
+     * Одна маленькая таблица группы: только сами ошибки, без столбцов группировки.
+     * Связывает индекс строки внутри группы с соответствующим результатом расчёта.
+     *
+     * @author ssv
+     */
     private static class GroupModel extends AbstractTableModel {
 
         private static final long serialVersionUID = 1L;
@@ -278,25 +329,53 @@ public class TeacherPanel extends javax.swing.JPanel {
 
         private final List<Row> rows;
 
+        /**
+         * Принимает строки преподавательского расчёта для группового представления.
+         *
+         * @param rows строки таблицы в порядке вывода
+         */
         GroupModel(List<Row> rows) {
             this.rows = rows;
         }
 
+        /**
+         * Определяет число строк, доступных компоненту JTable.
+         *
+         * @return число строк модели таблицы
+         */
         @Override
         public int getRowCount() {
             return rows.size();
         }
 
+        /**
+         * Определяет число столбцов для текущего представления данных.
+         *
+         * @return число столбцов модели таблицы
+         */
         @Override
         public int getColumnCount() {
             return COLUMNS.length;
         }
 
+        /**
+         * Выбирает заголовок для указанной позиции в текущей модели.
+         *
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return подпись столбца таблицы
+         */
         @Override
         public String getColumnName(int c) {
             return COLUMNS[c];
         }
 
+        /**
+         * Сопоставляет индексы Swing с полями строки и готовит значение для вывода.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return значение из выбранного опыта в формате таблицы преподавателя
+         */
         @Override
         public Object getValueAt(int r, int c) {
             ErrorRow e = rows.get(r).error;
@@ -319,6 +398,8 @@ public class TeacherPanel extends javax.swing.JPanel {
      * Расчёт ведётся по руководству к работе: числа берутся из первой строки
      * таблицы результатов, а степень полинома для пунктов б, в и г находится
      * по пункту а – по наименьшей полной ошибке дальности.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
      */
     private void btnChartsActionPerformed(java.awt.event.ActionEvent evt) {
         InputData base = selectedData();
@@ -345,6 +426,11 @@ public class TeacherPanel extends javax.swing.JPanel {
         }
     }
 
+    /**
+     * Запускает сохранение результатов преподавательского расчёта.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnSaveActionPerformed(java.awt.event.ActionEvent evt) {
         if (model.getRowCount() == 0) {
             lblCount.setText("Сначала выполните расчёт");
@@ -381,11 +467,20 @@ public class TeacherPanel extends javax.swing.JPanel {
         }
     }
 
+    /**
+     * Завершает просмотр преподавателя и возвращает к выбору роли.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
         owner.showCard(MainFrame.CARD_LOGIN);
     }
 
-    /** Журнал обучающихся: просмотр и удаление записей. */
+    /**
+     * Журнал обучающихся: просмотр и удаление записей.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnJournalActionPerformed(java.awt.event.ActionEvent evt) {
         JournalFrame.show(this, owner.getJournalKeeper().getJournal());
     }
@@ -394,6 +489,8 @@ public class TeacherPanel extends javax.swing.JPanel {
      * Смена пароля преподавателя: текущий пароль, новый и его повтор. Ключ
      * журнала обучающихся получается из пароля, поэтому при смене все
      * записи журнала удаляются – об этом предупреждается заранее.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
      */
     private void btnPasswordActionPerformed(java.awt.event.ActionEvent evt) {
         javax.swing.JPasswordField current = new javax.swing.JPasswordField(16);
@@ -437,11 +534,21 @@ public class TeacherPanel extends javax.swing.JPanel {
         owner.setStatus(message);
     }
 
+    /**
+     * Открывает ручное задание параметров преподавателем.
+     *
+     * @param evt событие элемента управления, доставленное в потоке Swing
+     */
     private void btnInputActionPerformed(java.awt.event.ActionEvent evt) {
         owner.showCard(MainFrame.CARD_INPUT);
     }
 
-    /** Строка сводной таблицы. */
+    /**
+     * Строка сводной таблицы.
+     * Позволяет восстановить параметры опыта без повторного вычисления ошибок при перерисовке.
+     *
+     * @author ssv
+     */
     private static class Row {
 
         final Notebook.Item item;
@@ -458,6 +565,15 @@ public class TeacherPanel extends javax.swing.JPanel {
          */
         final int anchor;
 
+        /**
+         * Связывает строку ошибок с исследуемым пунктом, параметром и номером привязки.
+         *
+         * @param item пункт исследования тетради
+         * @param value значение изменяемого параметра пункта
+         * @param line номер строки расчёта
+         * @param error строка рассчитанных ошибок
+         * @param anchor номер отсчёта привязки M0 от 1 до N
+         */
         Row(Notebook.Item item, double value, int line, ErrorRow error, int anchor) {
             this.item = item;
             this.value = value;
@@ -467,6 +583,11 @@ public class TeacherPanel extends javax.swing.JPanel {
         }
     }
 
+    /**
+     * Табличная модель текущего набора данных. Индексы строк и столбцов Swing начинаются с нуля.
+     *
+     * @author ssv
+     */
     private static class Model extends AbstractTableModel {
 
         private static final long serialVersionUID = 1L;
@@ -478,26 +599,54 @@ public class TeacherPanel extends javax.swing.JPanel {
 
         private List<Row> rows = new ArrayList<>();
 
+        /**
+         * Заменяет набор строк и уведомляет таблицу об изменении данных.
+         *
+         * @param rows строки таблицы в порядке вывода
+         */
         void setRows(List<Row> rows) {
             this.rows = rows;
             fireTableDataChanged();
         }
 
+        /**
+         * Определяет число строк, доступных компоненту JTable.
+         *
+         * @return число строк модели таблицы
+         */
         @Override
         public int getRowCount() {
             return rows.size();
         }
 
+        /**
+         * Определяет число столбцов для текущего представления данных.
+         *
+         * @return число столбцов модели таблицы
+         */
         @Override
         public int getColumnCount() {
             return COLUMNS.length;
         }
 
+        /**
+         * Выбирает заголовок для указанной позиции в текущей модели.
+         *
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return подпись столбца таблицы
+         */
         @Override
         public String getColumnName(int c) {
             return COLUMNS[c];
         }
 
+        /**
+         * Сопоставляет индексы Swing с полями строки и готовит значение для вывода.
+         *
+         * @param r индекс строки с нуля, меньше числа строк модели
+         * @param c индекс столбца с нуля, меньше числа столбцов модели
+         * @return значение из выбранного опыта в формате таблицы преподавателя
+         */
         @Override
         public Object getValueAt(int r, int c) {
             Row row = rows.get(r);
@@ -517,6 +666,12 @@ public class TeacherPanel extends javax.swing.JPanel {
             }
         }
 
+        /**
+         * Форматирует число для таблицы или пояснения без изменения исходного значения.
+         *
+         * @param v числовое значение для преобразования
+         * @return строка таблицы для числа, для неопределённой ошибки прочерк
+         */
         private static String num(double v) {
             if (Double.isNaN(v) || Double.isInfinite(v)) {
                 // ошибки скорости при m = 0 не определены (оценка скорости
@@ -533,9 +688,16 @@ public class TeacherPanel extends javax.swing.JPanel {
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * Создаёт компоненты формы «Режим преподавателя», задаёт компоновку и подключает события.
+     * Анонимные слушатели передают событие соответствующим обработчикам формы.
+     * {@link #btnComputeActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnChartsActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnSaveActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnJournalActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnPasswordActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnInputActionPerformed(java.awt.event.ActionEvent)},
+     * {@link #btnBackActionPerformed(java.awt.event.ActionEvent)}.
+     * Код внутри защищённого блока заново формируется редактором NetBeans.
      */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

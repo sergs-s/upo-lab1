@@ -36,14 +36,25 @@ import ru.vka.upo.model.InputData;
  * <pre>
  * java -cp target/classes:target/check ru.vka.upo.ui.SmoothingCheck [папка]
  * </pre>
+ *
+ * @author ssv
  */
 public final class SmoothingCheck {
 
     private static int failures;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private SmoothingCheck() {
     }
 
+    /**
+     * Проверяет моделирование пролёта, сглаживание и отрисовку панелей, сохраняет контрольные снимки.
+     *
+     * @param args необязательный каталог для снимков, по умолчанию текущий
+     * @throws Exception при ошибке подготовки или выполнения сценария SmoothingCheck в тестовой среде
+     */
     public static void main(String[] args) throws Exception {
         InputData d = SmoothingModel.variantOne();
         SmoothingModel m = new SmoothingModel(d, 12345L);
@@ -218,7 +229,12 @@ public final class SmoothingCheck {
         System.exit(failures == 0 ? 0 : 1);
     }
 
-    /** Отрисовка окна без показа после заданного числа тактов. */
+    /**
+     * Отрисовка окна без показа после заданного числа тактов.
+     *
+     * @param dir каталог для контрольных снимков
+     * @throws Exception при ошибке подготовки или выполнения сценария SmoothingCheck в тестовой среде
+     */
     private static void render(String dir) throws Exception {
         int[] ticks = {0, 10, 35, 60};
         int[][] sizes = {{1200, 850}, {1000, 700}};
@@ -266,12 +282,26 @@ public final class SmoothingCheck {
         f.dispose();
     }
 
+    /**
+     * Читает внутреннее состояние формы для проверки без расширения её рабочего интерфейса.
+     *
+     * @param object объект, у которого читается поле
+     * @param name имя поля в классе формы
+     * @return значение поля тестируемого объекта, полученное через отражение
+     * @throws Exception если не удалось найти элемент формы или обратиться к нему через отражение
+     */
     private static Object field(Object object, String name) throws Exception {
         java.lang.reflect.Field f = object.getClass().getDeclaredField(name);
         f.setAccessible(true);
         return f.get(object);
     }
 
+    /**
+     * Рисует компонент во внеэкранный буфер для визуальной проверки.
+     *
+     * @param panel панель, с которой выполняется действие
+     * @return растровый снимок панели для проверки отрисовки
+     */
     private static BufferedImage snapshot(Component panel) {
         BufferedImage img = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_RGB);
         java.awt.Graphics2D g = img.createGraphics();
@@ -280,6 +310,15 @@ public final class SmoothingCheck {
         return img;
     }
 
+    /**
+     * Сверяет положение основания антенны, концов линии связи и наземных проекций при текущем ракурсе.
+     * Проверка проводится на всех 60 отсчётах при фиксированном ракурсе камеры.
+     *
+     * @param scene проверяемая сцена пролёта
+     * @param m модель текущего сеанса сглаживания
+     * @throws Exception при ошибке подготовки или выполнения сценария SmoothingCheck в тестовой среде
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void checkGround(Flight3D scene, SmoothingModel m) throws Exception {
         Flight3D.Camera c = (Flight3D.Camera) field(scene, "camera");
         double base = c.y(c.pivot) + c.dishSize * 33.9 / 70 * c.up.y;
@@ -313,6 +352,14 @@ public final class SmoothingCheck {
         check("Привязка трассы и зоны к Земле", worst < 1e-7);
     }
 
+    /**
+     * Моделирует переключение вида и вращение сцены, сохраняет контрольные снимки.
+     *
+     * @param dir каталог для контрольных снимков
+     * @param width ширина в пикселях
+     * @param height высота в пикселях
+     * @throws Exception при ошибке подготовки или выполнения сценария SmoothingCheck в тестовой среде
+     */
     private static void checkScene(String dir, int width, int height) throws Exception {
         SmoothingFrame f = SmoothingFrame.createHidden(7L);
         try {
@@ -376,6 +423,11 @@ public final class SmoothingCheck {
         }
     }
 
+    /**
+     * Выполняет компоновку дерева компонентов перед получением снимка.
+     *
+     * @param c компонент интерфейса
+     */
     private static void layout(Component c) {
         if (c instanceof Container) {
             ((Container) c).doLayout();
@@ -385,6 +437,12 @@ public final class SmoothingCheck {
         }
     }
 
+    /**
+     * Выводит результат проверки и учитывает неудачу в итоговом счётчике.
+     *
+     * @param what наименование проверяемого условия
+     * @param ok true при успешном выполнении проверки
+     */
     private static void check(String what, boolean ok) {
         System.out.println((ok ? "  так  " : "  НЕТ  ") + what);
         if (!ok) {

@@ -25,6 +25,8 @@ import java.util.Locale;
  * (0 дальность, 1 скорость, 2 обе); интервал измерений, с; высота орбиты, км;
  * расстояние до трассы, км; траверзное расстояние, км (от прежней программы,
  * не используется); СКО дальности, м; СКО скорости, м/с.
+ *
+ * @author ssv
  */
 public final class VariantTable {
 
@@ -34,26 +36,51 @@ public final class VariantTable {
     /** Запасное имя на случай, если система не умеет русские имена файлов. */
     public static final String FILE_NAME_ASCII = "variants.csv";
 
-    /** Один вариант задания. */
+    /**
+     * Один вариант задания.
+     * Изменения режима отдельного опыта вносят в копию, полученную через toInputData.
+     *
+     * @author ssv
+     */
     public static class Variant {
 
         private final int number;
         private final InputData data;
 
+        /**
+         * Связывает номер варианта с условиями измерений.
+         *
+         * @param number номер варианта с единицы
+         * @param data исходные параметры измерений и обработки
+         */
         public Variant(int number, InputData data) {
             this.number = number;
             this.data = data;
         }
 
+        /**
+         * Возвращает номер варианта задания.
+         *
+         * @return номер варианта задания
+         */
         public int getNumber() {
             return number;
         }
 
-        /** Копия исходных данных варианта: изменения не портят таблицу. */
+        /**
+         * Копия исходных данных варианта: изменения не портят таблицу.
+         *
+         * @return Копия исходных данных варианта: изменения не портят таблицу
+         */
         public InputData toInputData() {
             return data.clone();
         }
 
+        /**
+         * Формирует подпись для отображения без изменения данных объекта.
+         *
+         * @return номер, СКО дальности, высота и расстояние до трассы
+         */
         @Override
         public String toString() {
             return "Вариант " + number + ": СКО " + trim(data.getSigmaRange()) + " м, H "
@@ -61,6 +88,12 @@ public final class VariantTable {
                     + trim(data.getTrackDistance()) + " км";
         }
 
+        /**
+         * Убирает нулевую дробную часть из подписи параметра.
+         *
+         * @param v числовое значение для преобразования
+         * @return запись числа без дробной части для целых значений
+         */
         private static String trim(double v) {
             return String.format(Locale.ROOT, v == Math.rint(v) ? "%.0f" : "%s", v);
         }
@@ -68,9 +101,17 @@ public final class VariantTable {
 
     private static List<Variant> cache;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private VariantTable() {
     }
 
+    /**
+     * Предоставляет набор заданий с учётом внешней таблицы.
+     *
+     * @return действующий список вариантов задания
+     */
     public static synchronized List<Variant> variants() {
         if (cache == null) {
             List<Variant> external = readExternal();
@@ -87,6 +128,7 @@ public final class VariantTable {
      * первый вариант, номер 27 – второй и так далее.
      *
      * @param listNumber номер по списку в журнале, начиная с единицы
+     * @return вариант, соответствующий номеру в группе
      */
     public static Variant byListNumber(int listNumber) {
         List<Variant> all = variants();
@@ -101,7 +143,11 @@ public final class VariantTable {
         cache = null;
     }
 
-    /** Признак того, что таблица прочитана из внешнего файла. */
+    /**
+     * Признак того, что таблица прочитана из внешнего файла.
+     *
+     * @return true при чтении вариантов из внешнего файла
+     */
     public static boolean isExternal() {
         return externalPath() != null;
     }
@@ -112,6 +158,8 @@ public final class VariantTable {
      * Имя файла русское, а кодировка имён файлов в системе может его
      * не поддерживать, поэтому обращение к пути защищено и предусмотрено
      * запасное имя латиницей.
+     *
+     * @return путь к внешней таблице вариантов либо null
      */
     public static Path externalPath() {
         for (String name : new String[] {FILE_NAME, FILE_NAME_ASCII}) {
@@ -127,6 +175,11 @@ public final class VariantTable {
         return null;
     }
 
+    /**
+     * Пропускает строки с ошибками числового формата при чтении вариантов.
+     *
+     * @return список прочитанных вариантов или null при ошибке чтения либо отсутствии пригодных строк
+     */
     private static List<Variant> readExternal() {
         Path p = externalPath();
         if (p == null) {
@@ -172,6 +225,13 @@ public final class VariantTable {
         return list.isEmpty() ? null : Collections.unmodifiableList(list);
     }
 
+    /**
+     * Число после замены десятичной запятой точкой.
+     *
+     * @param s исходная строка
+     * @return число после замены десятичной запятой точкой
+     * @throws NumberFormatException при неверном формате числа
+     */
     private static double num(String s) {
         return Double.parseDouble(s.trim().replace(',', '.'));
     }
@@ -189,6 +249,8 @@ public final class VariantTable {
      * а каждое значение каждого параметра встречается ровно пять раз.
      * Двадцати пяти вариантов хватает на учебную группу; вариант назначается
      * по номеру обучающегося в журнале.
+     *
+     * @return список встроенных вариантов задания
      */
     private static List<Variant> builtIn() {
         double[][] rows = {

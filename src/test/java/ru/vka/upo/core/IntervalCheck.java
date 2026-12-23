@@ -5,13 +5,29 @@ import ru.vka.upo.model.InputData;
 import ru.vka.upo.model.Notebook;
 import ru.vka.upo.model.Validation;
 
-/** Границы расстановки и независимая проверка всех фактических строк. */
+/**
+ * Границы расстановки и независимая проверка всех фактических строк.
+ * Режим probe выводит данные для внешнего сопоставления, обычный запуск проверяет границы
+ * автоматически.
+ *
+ * @author ssv
+ */
 public final class IntervalCheck {
     private static int checks;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private IntervalCheck() {
     }
 
+    /**
+     * Прерывает сценарий при нарушении проверяемого условия.
+     *
+     * @param ok true при успешном выполнении проверки
+     * @param description пояснение при нарушении условия
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void check(boolean ok, String description) {
         checks++;
         if (!ok) {
@@ -19,10 +35,26 @@ public final class IntervalCheck {
         }
     }
 
+    /**
+     * Сверяет числовой результат с ожидаемым с учётом допуска.
+     *
+     * @param actual полученный результат
+     * @param expected ожидаемый результат
+     */
     private static void near(double actual, double expected) {
         check(Math.abs(actual - expected) <= 1e-10, actual + " вместо " + expected);
     }
 
+    /**
+     * True при совпадении с сохранённым хешем, false при повреждённом формате.
+     *
+     * @param interval длительность измерений Tизм, с
+     * @param n число отсчётов N в выборке
+     * @param step шаг измерений Δt, с
+     * @param anchor номер отсчёта привязки M0 от 1 до N
+     * @param k ожидаемое число выборок, ноль означает недопустимый режим
+     * @throws AssertionError при нарушении проверяемого условия сценария
+     */
     private static void verify(double interval, int n, double step, int anchor, int k) {
         InputData d = new InputData();
         d.setInterval(interval);
@@ -62,6 +94,11 @@ public final class IntervalCheck {
         }
     }
 
+    /**
+     * Проверяет пороги размещения выборок и предельные шаги или печатает данные для сверки режимов.
+     *
+     * @param args первый аргумент probe включает вывод данных для сверки, без него выполняются проверки
+     */
     public static void main(String[] args) {
         if (args.length > 0 && "probe".equals(args[0])) {
             probe();
@@ -121,6 +158,15 @@ public final class IntervalCheck {
         }
     }
 
+    /**
+     * Печатает строку результатов для сопоставления запусков разных режимов.
+     *
+     * @param kind обозначение проверяемого случая
+     * @param mode режим расчёта ошибок
+     * @param measured состав измеряемых величин
+     * @param step шаг измерений Δt, с
+     * @param r строка рассчитанных ошибок
+     */
     private static void print(String kind, Processor.Mode mode, InputData.Measured measured,
             double step, ErrorRow r) {
         System.out.println(kind + "|" + mode.name() + "|" + measured.name() + "|" + step

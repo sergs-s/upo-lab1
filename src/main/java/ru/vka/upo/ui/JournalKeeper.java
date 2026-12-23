@@ -23,6 +23,8 @@ import ru.vka.upo.model.VariantTable;
  * времени прошлой записи не изменилось, повторно ничего не пишется.
  * Неудачу обычного сохранения показывает строка состояния. Оценка требует
  * отдельного подтверждения до перехода с экрана контроля.
+ *
+ * @author ssv
  */
 final class JournalKeeper {
 
@@ -42,6 +44,12 @@ final class JournalKeeper {
     /** До подтверждения оценки переход с экрана контроля запрещён. Только поток Swing. */
     private JournalRecord pendingScore;
     private boolean writingScore;
+    /**
+     * Состояние записи результата контроля. Определяет, можно ли продолжить сеанс или нужно дождаться
+     * подтверждения журнала.
+     *
+     * @author ssv
+     */
     enum ScoreState { WRITING, SAVED, FAILED }
     private java.util.function.Consumer<ScoreState> scoreCallback;
     /** Экран, показанный последним. */
@@ -52,6 +60,11 @@ final class JournalKeeper {
     /** Сохранение раз в минуту; null, если журнал отключён. */
     private Timer timer;
 
+    /**
+     * Подключает стандартный журнал и при включённой записи подготавливает очередь сохранения.
+     *
+     * @param owner окно, управляющее показом формы
+     */
     JournalKeeper(MainFrame owner) {
         this.owner = owner;
         this.journal = Journal.standard();
@@ -83,12 +96,22 @@ final class JournalKeeper {
         timer.start();
     }
 
-    /** Ведётся ли журнал вообще (настройка test.journal). */
+    /**
+     * Ведётся ли журнал вообще (настройка test.journal).
+     *
+     * @return true при включённом журнале
+     */
     boolean isEnabled() {
         return journal != null;
     }
 
-    /** Проверяем вход после предыдущих записей, не задерживая поток Swing. */
+    /**
+     * Проверяем вход после предыдущих записей, не задерживая поток Swing.
+     *
+     * @param s данные обучающегося
+     * @param accept действие после успешного чтения журнала
+     * @param unavailable действие при недоступности файла
+     */
     void find(Student s, java.util.function.Consumer<JournalRecord> accept, Runnable unavailable) {
         if (journal == null || s == null || s.isTeacher()) {
             accept.accept(null);
@@ -109,6 +132,8 @@ final class JournalKeeper {
      * Вход нового пользователя. Преподаватель журнал не ведёт; при входе
      * другого обучающегося тетрадь прежнего очищается, чтобы его числа
      * не попали в чужую запись.
+     *
+     * @param s данные обучающегося
      */
     void onLogin(Student s) {
         active = null;
@@ -128,6 +153,7 @@ final class JournalKeeper {
      * о нём, оценку, исходные данные и тетрадь.
      *
      * @return экран, на который следует перейти
+     * @param r запись журнала для текущего обучающегося
      */
     String restore(JournalRecord r) {
         Student s = new Student();
@@ -154,6 +180,12 @@ final class JournalKeeper {
                 ? MainFrame.CARD_NOTEBOOK : MainFrame.CARD_INPUT;
     }
 
+    /**
+     * Ищет ранее назначенное задание в текущей таблице вариантов.
+     *
+     * @param number номер варианта задания
+     * @return подходящий вариант или null при отсутствии номера в текущем наборе
+     */
     private static VariantTable.Variant variant(int number) {
         for (VariantTable.Variant v : VariantTable.variants()) {
             if (v.getNumber() == number) {
@@ -174,11 +206,21 @@ final class JournalKeeper {
         save();
     }
 
+    /**
+     * Проверяет, нужно ли блокировать штатный выход до сохранения балла.
+     *
+     * @return true, пока оценка ожидает подтверждения записи на диск
+     */
     boolean hasPendingScore() {
         return pendingScore != null;
     }
 
-    /** Снимок результата неизменен до записи, включая время создания старой работы. */
+    /**
+     * Снимок результата неизменен до записи, включая время создания старой работы.
+     *
+     * @param score число правильных ответов в контроле
+     * @param callback обработчик результата записи
+     */
     void submitScore(int score, java.util.function.Consumer<ScoreState> callback) {
         if (journal == null) {
             callback.accept(ScoreState.SAVED);
@@ -194,6 +236,9 @@ final class JournalKeeper {
         retryScore();
     }
 
+    /**
+     * Повторно ставит несохранённую оценку в очередь записи.
+     */
     void retryScore() {
         if (!hasPendingScore() || writingScore) {
             return;
@@ -218,7 +263,11 @@ final class JournalKeeper {
         });
     }
 
-    /** Ведётся ли запись для текущего входа. */
+    /**
+     * Ведётся ли запись для текущего входа.
+     *
+     * @return true, если текущая работа связана с записью журнала
+     */
     boolean isActive() {
         return active != null;
     }
@@ -226,12 +275,18 @@ final class JournalKeeper {
     /**
      * Сохранится ли работа при выходе: запись ведётся и последняя попытка
      * записи в журнал удалась.
+     *
+     * @return true при сохранении текущей работы в журнале
      */
     boolean keepsWork() {
         return journal != null && active != null && !failed;
     }
 
-    /** Смена экрана: запоминается и сохраняется вместе с работой. */
+    /**
+     * Смена экрана: запоминается и сохраняется вместе с работой.
+     *
+     * @param card идентификатор экрана сеанса
+     */
     void onCard(String card) {
         screen = card;
         save();
@@ -251,6 +306,15 @@ final class JournalKeeper {
         saveSnapshot(r);
     }
 
+    /**
+     * Отделяет данные текущей формы от объекта, передаваемого очереди записи.
+     *
+     * @param s данные обучающегося
+     * @param created время создания записи в миллисекундах от начала эпохи Unix
+     * @param score оценка или null, если контроль не завершён
+     * @param card идентификатор экрана сеанса
+     * @return снимок состояния обучающегося для фонового сохранения
+     */
     private JournalRecord snapshot(Student s, long created, Integer score, String card) {
         JournalRecord r = new JournalRecord();
         r.setName(s.getName());
@@ -266,6 +330,13 @@ final class JournalKeeper {
         return r;
     }
 
+    /**
+     * Сравнивает снимок с последней успешной записью в очереди. После сбоя оставляет возможность записать
+     * те же данные повторно.
+     * Работа с диском выполняется в очереди записи, уведомление формы — в потоке Swing.
+     *
+     * @param r запись журнала для текущего обучающегося
+     */
     private void saveSnapshot(JournalRecord r) {
         final Journal j = journal;
         java.util.Properties p = new java.util.Properties();
@@ -290,6 +361,11 @@ final class JournalKeeper {
         });
     }
 
+    /**
+     * Сообщает в строке состояния о сбое записи или восстановлении доступа.
+     *
+     * @param ok true при успешной записи, false при ошибке
+     */
     private void report(boolean ok) {
         if (ok == !failed) {
             return;
@@ -345,7 +421,11 @@ final class JournalKeeper {
         return true;
     }
 
-    /** Сохраняет работу и дожидается окончания записи – при выходе из программы. */
+    /**
+     * Сохраняет работу и дожидается окончания записи – при выходе из программы.
+     *
+     * @return true, если завершение сеанса разрешено
+     */
     boolean shutdown() {
         if (hasPendingScore()) {
             return false;
@@ -365,7 +445,11 @@ final class JournalKeeper {
         return true;
     }
 
-    /** Число действительных записей журнала (для предупреждения о смене пароля). */
+    /**
+     * Число действительных записей журнала (для предупреждения о смене пароля).
+     *
+     * @return число доступных записей, ноль при отключённом журнале
+     */
     int recordCount() {
         Journal j = journal;
         return j == null ? 0 : j.list().size();
@@ -385,7 +469,11 @@ final class JournalKeeper {
         return removed;
     }
 
-    /** Журнал программы (для окна журнала в режиме преподавателя). */
+    /**
+     * Журнал программы (для окна журнала в режиме преподавателя).
+     *
+     * @return активное хранилище либо null при отключённом журнале
+     */
     Journal getJournal() {
         return journal;
     }

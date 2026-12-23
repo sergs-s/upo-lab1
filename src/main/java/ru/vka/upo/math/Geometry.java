@@ -51,6 +51,8 @@ package ru.vka.upo.math;
  * пригодится при разборе формы динамической ошибки: полином нечётной
  * степени не может дать ничего сверх полинома предыдущей чётной степени,
  * если выборка расположена симметрично относительно траверза.
+ *
+ * @author ssv
  */
 public final class Geometry {
 
@@ -60,10 +62,18 @@ public final class Geometry {
     /** Геоцентрическая гравитационная постоянная, м³/с². */
     public static final double MU = 3.986004418e14;
 
+    /**
+     * Исключает создание экземпляров класса со статическими операциями.
+     */
     private Geometry() {
     }
 
-    /** Угловая скорость движения по круговой орбите, рад/с. */
+    /**
+     * Угловая скорость движения по круговой орбите, рад/с.
+     *
+     * @param orbitRadius радиус орбиты от центра Земли, м
+     * @return Угловая скорость движения по круговой орбите, рад/с
+     */
     public static double orbitalRate(double orbitRadius) {
         return Math.sqrt(MU / (orbitRadius * orbitRadius * orbitRadius));
     }
@@ -73,6 +83,7 @@ public final class Geometry {
      * орбиты: расстояние по поверхности переводится в центральный угол.
      *
      * @param trackDistance расстояние от пункта до трассы полёта, м
+     * @return косинус угла в точке ближайшего сближения
      */
     public static double cosBeta(double trackDistance) {
         return Math.cos(trackDistance / EARTH_RADIUS);
@@ -86,6 +97,7 @@ public final class Geometry {
      * @param rate      угловая скорость движения по орбите, рад/с
      * @param t         момент времени, с
      * @param traverse  момент траверза, с
+     * @return косинус текущего центрального угла
      */
     public static double cosGamma(double cosBeta, double rate, double t, double traverse) {
         return cosBeta * Math.cos(rate * (t - traverse));
@@ -96,6 +108,7 @@ public final class Geometry {
      *
      * @param orbitRadius радиус орбиты, м
      * @param cosGamma    косинус центрального угла
+     * @return наклонная дальность в метрах
      */
     public static double orbitalRange(double orbitRadius, double cosGamma) {
         double r2 = EARTH_RADIUS * EARTH_RADIUS + orbitRadius * orbitRadius
@@ -115,6 +128,7 @@ public final class Geometry {
      * @param t           момент времени, с
      * @param traverse    момент траверза, с
      * @param range       дальность в тот же момент, м
+     * @return радиальная скорость в м/с
      */
     public static double orbitalRangeRate(double orbitRadius, double cosBeta,
             double rate, double t, double traverse, double range) {
@@ -132,6 +146,7 @@ public final class Geometry {
      * @param speed         относительная скорость V, м/с
      * @param t             момент времени, с
      * @param traverse      момент траверза, с
+     * @return расстояние между объектами в метрах
      */
     public static double relativeRange(double traverseRange, double speed,
             double t, double traverse) {
@@ -146,6 +161,7 @@ public final class Geometry {
      * @param t        момент времени, с
      * @param traverse момент траверза, с
      * @param range    дальность в тот же момент, м
+     * @return производная относительной дальности по времени в м/с
      */
     public static double relativeRangeRate(double speed, double t, double traverse,
             double range) {
